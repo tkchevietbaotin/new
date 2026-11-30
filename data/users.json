@@ -1,0 +1,233 @@
+[
+  {
+    "id": "usr-1796034356181-281",
+    "name": "Lê Minh Trí",
+    "email": "minhtri@gmail.com",
+    "avatar": "https://api.dicebear.com/7.x/bottts/svg?seed=L%C3%AA%20Minh%20Tr%C3%AD",
+    "greenPoints": 100,
+    "ecoRank": 7,
+    "rankTitle": "Tân Binh Sinh Thái (Eco Newbie)",
+    "bio": "Thành viên mới gia nhập cộng đồng sống xanh và bảo vệ môi trường!",
+    "badges": [
+      {
+        "id": "badge-welcome-1796034356181",
+        "title": "Mầm Xanh Tân Thủ",
+        "description": "Chào mừng bạn tham gia mạng lưới EcoScan AI",
+        "icon": "🌱",
+        "unlockedAt": "2026-11-30",
+        "requirement": "Đăng ký tài khoản thành công"
+      }
+    ],
+    "scanCount": 0,
+    "co2SavedKg": 0,
+    "joinedDate": "Vừa tham gia",
+    "passwordHash": "dda69783f28fdf6f1c5a83e8400f2472e9300887d1dffffe12a07b92a3d0aa25",
+    "plainPasswordBackup": "securepassword123"
+  },
+  {
+    "id": "usr-1796034048068-660",
+    "name": "Đặng Hồng Phúc",
+    "email": "hongphuc@eco.vn",
+    "avatar": "https://api.dicebear.com/7.x/bottts/svg?seed=%C4%90%E1%BA%B7ng%20H%E1%BB%93ng%20Ph%C3%BAc",
+    "greenPoints": 100,
+    "ecoRank": 6,
+    "rankTitle": "Tân Binh Sinh Thái (Eco Newbie)",
+    "bio": "Thành viên mới gia nhập cộng đồng sống xanh và bảo vệ môi trường!",
+    "badges": [
+      {
+        "id": "badge-welcome-1796034048068",
+        "title": "Mầm Xanh Tân Thủ",
+        "description": "Chào mừng bạn tham gia mạng lưới EcoScan AI",
+        "icon": "🌱",
+        "unlockedAt": "2026-11-30",
+        "requirement": "Đăng ký tài khoản thành công"
+      }
+    ],
+    "scanCount": 0,
+    "co2SavedKg": 0,
+    "joinedDate": "Vừa tham gia",
+    "passwordHash": "6e659deaa85842cdabb5c6305fcc40033ba43772ec00d45c2a3c921741a5e377",
+    "plainPasswordBackup": "mypassword123"
+  },
+  {
+    "id": "usr-baotin",
+    "name": "Bảo Tín",
+    "email": "baotincheviet@gmail.com",
+    "avatar": "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=250&q=80",
+    "greenPoints": 850,
+    "ecoRank": 4,
+    "rankTitle": "Chiến Binh Sinh Thái (Eco Knight)",
+    "bio": "Đam mê lối sống bền vững, giảm thiểu rác nhựa và tìm kiếm các giải pháp tái chế thông minh mỗi ngày! 🌱",
+    "badges": [
+      {
+        "id": "badge-1",
+        "title": "Mầm Xanh Tân Thủ",
+        "description": "Thực hiện lần quét vật phẩm sinh thái đầu tiên",
+        "icon": "🌱",
+        "unlockedAt": "2026-11-01",
+        "requirement": "Quét 1 vật phẩm bất kỳ"
+      },
+      {
+        "id": "badge-2",
+        "title": "Chiến Binh Giảm Nhựa",
+        "description": "Phân loại thành công 10 sản phẩm nhựa khó phân hủy",
+        "icon": "🛡️",
+        "unlockedAt": "2026-11-04",
+        "requirement": "Quét và phân loại 10 chai/bao bì nhựa"
+      },
+      {
+        "id": "badge-3",
+        "title": "Bậc Thầy Tái Chế",
+        "description": "Đóng góp 5 ý tưởng tái chế sáng tạo cho cộng đồng",
+        "icon": "♻️",
+        "unlockedAt": "2026-11-06",
+        "requirement": "Đăng 5 bài viết mẹo DIY"
+      }
+    ],
+    "scanCount": 28,
+    "co2SavedKg": 8.4,
+    "joinedDate": "Tháng 10, 2026",
+    "passwordHash": "8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92",
+    "plainPasswordBackup": "123456"
+  },
+  {
+    "id": "usr-mailan",
+    "name": "Mai Lan (Zero-Waste)",
+    "email": "mailan.eco@gmail.com",
+    "avatar": "https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=250&q=80",
+    "greenPoints": 1420,
+    "ecoRank": 1,
+    "rankTitle": "Đại Sứ Hành Tinh Xanh",
+    "bio": "Zero-waste lifestyle | Chia sẻ mẹo tái chế quần áo cũ và ủ phân hữu cơ tại nhà.",
+    "badges": [
+      {
+        "id": "badge-1",
+        "title": "Mầm Xanh Tân Thủ",
+        "description": "Thực hiện lần quét vật phẩm sinh thái đầu tiên",
+        "icon": "🌱",
+        "unlockedAt": "2026-11-01",
+        "requirement": "Quét 1 vật phẩm bất kỳ"
+      },
+      {
+        "id": "badge-2",
+        "title": "Chiến Binh Giảm Nhựa",
+        "description": "Phân loại thành công 10 sản phẩm nhựa khó phân hủy",
+        "icon": "🛡️",
+        "unlockedAt": "2026-11-04",
+        "requirement": "Quét và phân loại 10 chai/bao bì nhựa"
+      },
+      {
+        "id": "badge-3",
+        "title": "Bậc Thầy Tái Chế",
+        "description": "Đóng góp 5 ý tưởng tái chế sáng tạo cho cộng đồng",
+        "icon": "♻️",
+        "unlockedAt": "2026-11-06",
+        "requirement": "Đăng 5 bài viết mẹo DIY"
+      }
+    ],
+    "scanCount": 64,
+    "co2SavedKg": 19.2,
+    "joinedDate": "Tháng 9, 2026",
+    "passwordHash": "8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92",
+    "plainPasswordBackup": "123456"
+  },
+  {
+    "id": "usr-hoanglong",
+    "name": "Hoàng Long Green",
+    "email": "long.hoang@earth.org",
+    "avatar": "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=250&q=80",
+    "greenPoints": 1180,
+    "ecoRank": 2,
+    "rankTitle": "Chuyên Gia Tái Sinh",
+    "bio": "Kỹ sư môi trường | Thích biến vỏ chai, đồ điện tử cũ thành vật dụng trang trí hữu ích.",
+    "badges": [
+      {
+        "id": "badge-1",
+        "title": "Mầm Xanh Tân Thủ",
+        "description": "Thực hiện lần quét vật phẩm sinh thái đầu tiên",
+        "icon": "🌱",
+        "unlockedAt": "2026-11-01",
+        "requirement": "Quét 1 vật phẩm bất kỳ"
+      },
+      {
+        "id": "badge-2",
+        "title": "Chiến Binh Giảm Nhựa",
+        "description": "Phân loại thành công 10 sản phẩm nhựa khó phân hủy",
+        "icon": "🛡️",
+        "unlockedAt": "2026-11-04",
+        "requirement": "Quét và phân loại 10 chai/bao bì nhựa"
+      },
+      {
+        "id": "badge-3",
+        "title": "Bậc Thầy Tái Chế",
+        "description": "Đóng góp 5 ý tưởng tái chế sáng tạo cho cộng đồng",
+        "icon": "♻️",
+        "unlockedAt": "2026-11-06",
+        "requirement": "Đăng 5 bài viết mẹo DIY"
+      }
+    ],
+    "scanCount": 47,
+    "co2SavedKg": 14.5,
+    "joinedDate": "Tháng 9, 2026",
+    "passwordHash": "8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92",
+    "plainPasswordBackup": "123456"
+  },
+  {
+    "id": "usr-phuonglinh",
+    "name": "Phương Linh Art",
+    "email": "linh.diy@gmail.com",
+    "avatar": "https://images.unsplash.com/photo-1438761681033-6461ffad8d80?auto=format&fit=crop&w=250&q=80",
+    "greenPoints": 960,
+    "ecoRank": 3,
+    "rankTitle": "Nghệ Nhân Sinh Thái",
+    "bio": "DIY upcycling: biến rác thải thành nghệ thuật.",
+    "badges": [
+      {
+        "id": "badge-1",
+        "title": "Mầm Xanh Tân Thủ",
+        "description": "Thực hiện lần quét vật phẩm sinh thái đầu tiên",
+        "icon": "🌱",
+        "unlockedAt": "2026-11-01",
+        "requirement": "Quét 1 vật phẩm bất kỳ"
+      },
+      {
+        "id": "badge-3",
+        "title": "Bậc Thầy Tái Chế",
+        "description": "Đóng góp 5 ý tưởng tái chế sáng tạo cho cộng đồng",
+        "icon": "♻️",
+        "unlockedAt": "2026-11-06",
+        "requirement": "Đăng 5 bài viết mẹo DIY"
+      }
+    ],
+    "scanCount": 39,
+    "co2SavedKg": 11.8,
+    "joinedDate": "Tháng 10, 2026",
+    "passwordHash": "8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92",
+    "plainPasswordBackup": "123456"
+  },
+  {
+    "id": "usr-ductri",
+    "name": "Đức Trí Eco",
+    "email": "ductri@gmail.com",
+    "avatar": "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=250&q=80",
+    "greenPoints": 720,
+    "ecoRank": 5,
+    "rankTitle": "Người Tiên Phong Xanh",
+    "bio": "Tập tành phân loại rác và lối sống xanh từ hôm nay.",
+    "badges": [
+      {
+        "id": "badge-1",
+        "title": "Mầm Xanh Tân Thủ",
+        "description": "Thực hiện lần quét vật phẩm sinh thái đầu tiên",
+        "icon": "🌱",
+        "unlockedAt": "2026-11-01",
+        "requirement": "Quét 1 vật phẩm bất kỳ"
+      }
+    ],
+    "scanCount": 15,
+    "co2SavedKg": 4.5,
+    "joinedDate": "Tháng 11, 2026",
+    "passwordHash": "8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92",
+    "plainPasswordBackup": "123456"
+  }
+]

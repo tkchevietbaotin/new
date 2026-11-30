@@ -46,6 +46,9 @@ interface EcoStoreContextType {
   aiProvider: 'gemini' | 'chatgpt' | 'ecobot';
   setAiProvider: (provider: 'gemini' | 'chatgpt' | 'ecobot') => void;
   login: (userOrEmail: string) => void;
+  loginWithServer: (identifier: string, password: string) => Promise<{ success: boolean; user?: User; error?: string }>;
+  registerWithServer: (name: string, email: string, password: string) => Promise<{ success: boolean; user?: User; error?: string }>;
+  fetchServerUsers: () => Promise<void>;
   logout: () => void;
   switchUser: (userId: string) => void;
   addScanResult: (result: Omit<ScanResult, 'id' | 'timestamp'>) => ScanResult;
@@ -443,6 +446,16 @@ export function EcoStoreProvider({ children }: { children: React.ReactNode }) {
 
       const savedProvider = localStorage.getItem(STORAGE_KEYS.AI_PROVIDER);
       if (savedProvider) setAiProviderState(savedProvider as any);
+
+      // Đồng bộ danh sách người dùng đã đăng ký trên máy chủ
+      fetch('/api/auth/users')
+        .then((r) => r.json())
+        .then((data) => {
+          if (data?.success && Array.isArray(data.users) && data.users.length > 0) {
+            setUsers(data.users);
+          }
+        })
+        .catch((err) => console.warn('Sync server users warning:', err));
     } catch (e) {
       console.warn('LocalStorage error:', e);
     }
@@ -570,38 +583,91 @@ export function EcoStoreProvider({ children }: { children: React.ReactNode }) {
     }
   }, [events, mounted]);
 
+  const fetchServerUsers = async () => {
+    try {
+      const res = await fetch('/api/auth/users');
+      const data = await res.json();
+      if (data?.success && Array.isArray(data.users) && data.users.length > 0) {
+        setUsers(data.users);
+      }
+    } catch (e) {
+      console.warn('Lỗi tải danh sách người dùng server:', e);
+    }
+  };
+
+  const loginWithServer = async (
+    identifier: string,
+    password: string
+  ): Promise<{ success: boolean; user?: User; error?: string }> => {
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identifier, password }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        return {
+          success: false,
+          error: data.error || 'Đăng nhập không thành công. Vui lòng kiểm tra lại.',
+        };
+      }
+      setUser(data.user);
+      setUsers((prev) => {
+        const idx = prev.findIndex((u) => u.id === data.user.id);
+        if (idx >= 0) {
+          const updated = [...prev];
+          updated[idx] = data.user;
+          return updated;
+        }
+        return [data.user, ...prev];
+      });
+      return { success: true, user: data.user };
+    } catch (err: any) {
+      return {
+        success: false,
+        error: err?.message || 'Không thể kết nối đến máy chủ xác thực.',
+      };
+    }
+  };
+
+  const registerWithServer = async (
+    name: string,
+    email: string,
+    password: string
+  ): Promise<{ success: boolean; user?: User; error?: string }> => {
+    try {
+      const res = await fetch('/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, email, password }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        return {
+          success: false,
+          error: data.error || 'Đăng ký tài khoản không thành công.',
+        };
+      }
+      setUser(data.user);
+      setUsers((prev) => [data.user, ...prev]);
+      return { success: true, user: data.user };
+    } catch (err: any) {
+      return {
+        success: false,
+        error: err?.message || 'Không thể kết nối đến máy chủ đăng ký.',
+      };
+    }
+  };
+
   const login = (nameOrEmail: string) => {
     const existing = users.find(
-      (u) => u.email.toLowerCase() === nameOrEmail.toLowerCase() || u.name.toLowerCase() === nameOrEmail.toLowerCase()
+      (u) =>
+        u.email.toLowerCase() === nameOrEmail.toLowerCase() ||
+        u.name.toLowerCase() === nameOrEmail.toLowerCase()
     );
     if (existing) {
       setUser(existing);
-    } else {
-      const newUser: User = {
-        id: `usr-${Date.now()}`,
-        name: nameOrEmail.includes('@') ? nameOrEmail.split('@')[0] : nameOrEmail,
-        email: nameOrEmail.includes('@') ? nameOrEmail : `${nameOrEmail.toLowerCase().replace(/\s+/g, '')}@eco.vn`,
-        avatar: `https://api.dicebear.com/7.x/bottts/svg?seed=${nameOrEmail}`,
-        greenPoints: 100,
-        ecoRank: users.length + 1,
-        rankTitle: 'Tân Binh Sinh Thái (Eco Newbie)',
-        bio: 'Thành viên mới gia nhập cộng đồng sống xanh!',
-        badges: [
-          {
-            id: 'badge-welcome',
-            title: 'Mầm Xanh Tân Thủ',
-            description: 'Chào mừng bạn tham gia mạng lưới EcoScan AI',
-            icon: '🌱',
-            unlockedAt: new Date().toISOString().split('T')[0],
-            requirement: 'Đăng ký tài khoản',
-          },
-        ],
-        scanCount: 0,
-        co2SavedKg: 0,
-        joinedDate: 'Vừa tham gia',
-      };
-      setUser(newUser);
-      setUsers((prev) => [newUser, ...prev]);
     }
   };
 
@@ -973,6 +1039,9 @@ export function EcoStoreProvider({ children }: { children: React.ReactNode }) {
         aiProvider,
         setAiProvider,
         login,
+        loginWithServer,
+        registerWithServer,
+        fetchServerUsers,
         logout,
         switchUser,
         addScanResult,

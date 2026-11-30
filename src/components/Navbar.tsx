@@ -21,6 +21,7 @@ import {
   MapPin,
   AlertTriangle,
   Database,
+  UserCheck,
 } from 'lucide-react';
 
 export default function Navbar() {
@@ -210,23 +211,16 @@ export default function Navbar() {
                           <span>Hồ sơ & Huy hiệu sinh thái</span>
                         </Link>
 
-                        <div className="px-4 py-1.5 text-[11px] font-semibold text-slate-400 border-t border-slate-100">
-                          Đổi nhanh tài khoản mẫu:
-                        </div>
-                        {users.map((u) => (
-                          <button
-                            key={u.id}
-                            onClick={() => switchUser(u.id)}
-                            className={`w-full flex items-center justify-between px-4 py-1.5 text-xs text-left hover:bg-slate-50 transition-colors ${
-                              u.id === user.id ? 'font-bold text-emerald-700 bg-emerald-50/50' : 'text-slate-600'
-                            }`}
-                          >
-                            <span className="truncate">{u.name}</span>
-                            <span className="text-[10px] text-slate-400">{u.greenPoints} GP</span>
-                          </button>
-                        ))}
-
                         <div className="border-t border-slate-100 mt-1 pt-1">
+                          <Link
+                            href="/auth"
+                            onClick={() => logout()}
+                            className="flex items-center gap-2.5 px-4 py-2 text-xs sm:text-sm text-slate-700 hover:bg-slate-50 transition-colors"
+                          >
+                            <UserCheck className="w-4 h-4 text-slate-500" />
+                            <span>Đăng nhập tài khoản khác</span>
+                          </Link>
+
                           <button
                             onClick={logout}
                             className="w-full flex items-center gap-2 px-4 py-2 text-xs sm:text-sm text-rose-600 hover:bg-rose-50 transition-colors"
