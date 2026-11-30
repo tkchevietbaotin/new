@@ -18,6 +18,8 @@ import {
   CheckCircle2,
   X,
   Share2,
+  ShieldCheck,
+  Pin,
 } from 'lucide-react';
 import Link from 'next/link';
 
@@ -54,10 +56,28 @@ export default function CommunityPage() {
     { id: '#SongXanh', label: '#SongXanh' },
   ];
 
-  const filteredPosts =
-    activeTag === 'all'
-      ? posts
-      : posts.filter((p) => p.tags.some((t) => t.toLowerCase().includes(activeTag.toLowerCase())));
+  const isAdmin = user?.role === 'admin' || user?.email === 'admin@eco.vn';
+  const [adminFilter, setAdminFilter] = useState<'all' | 'pinned' | 'hidden'>('all');
+
+  // Sắp xếp: Bài viết được ghim ưu tiên lên đầu trang
+  const sortedPosts = [...posts].sort((a, b) => {
+    if (a.isPinned && !b.isPinned) return -1;
+    if (!a.isPinned && b.isPinned) return 1;
+    return 0;
+  });
+
+  const filteredPosts = sortedPosts.filter((p) => {
+    // Nếu người dùng không phải admin thì không hiển thị bài bị ẩn
+    if (!isAdmin && p.status === 'hidden') return false;
+
+    // Lọc theo chế độ Admin
+    if (adminFilter === 'pinned' && !p.isPinned) return false;
+    if (adminFilter === 'hidden' && p.status !== 'hidden') return false;
+
+    // Lọc theo tag
+    if (activeTag === 'all') return true;
+    return p.tags.some((t) => t.toLowerCase().includes(activeTag.toLowerCase()));
+  });
 
   const topUsers = [...users].sort((a, b) => b.greenPoints - a.greenPoints).slice(0, 4);
 
@@ -166,6 +186,68 @@ export default function CommunityPage() {
       {activeTab === 'feed' && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           <div className="lg:col-span-2 space-y-6">
+            {/* Admin Moderation Control Banner (Only visible to Admin) */}
+            {isAdmin && (
+              <div className="p-4 sm:p-5 rounded-3xl bg-gradient-to-r from-emerald-950 via-teal-950 to-slate-900 text-white shadow-xl border border-emerald-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-in fade-in">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-emerald-500 to-teal-400 text-slate-950 flex items-center justify-center font-black shadow-md shrink-0">
+                    <ShieldCheck className="w-6 h-6 text-slate-950" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <h3 className="font-extrabold text-sm sm:text-base text-white">
+                        Bảng Kiểm Duyệt Quản Trị Viên (Admin)
+                      </h3>
+                      <span className="text-[10px] bg-emerald-500/20 text-emerald-300 font-bold px-2 py-0.5 rounded-full border border-emerald-400/30">
+                        Toàn Quyền
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-300">
+                      Ghim bài đăng chất lượng lên đầu, ẩn bài vi phạm hoặc xóa bài vĩnh viễn trên toàn hệ thống.
+                    </p>
+                  </div>
+                </div>
+
+                {/* Admin Quick Filter Pills */}
+                <div className="flex items-center gap-1.5 bg-white/10 p-1 rounded-2xl border border-white/10 self-start sm:self-auto text-xs font-bold">
+                  <button
+                    type="button"
+                    onClick={() => setAdminFilter('all')}
+                    className={`px-3 py-1.5 rounded-xl transition-all cursor-pointer ${
+                      adminFilter === 'all'
+                        ? 'bg-emerald-500 text-slate-950 shadow-sm'
+                        : 'text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    Tất cả ({posts.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAdminFilter('pinned')}
+                    className={`px-3 py-1.5 rounded-xl transition-all cursor-pointer flex items-center gap-1 ${
+                      adminFilter === 'pinned'
+                        ? 'bg-amber-400 text-slate-950 shadow-sm'
+                        : 'text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    <Pin className="w-3 h-3 fill-current rotate-45" />
+                    <span>Đã ghim ({posts.filter((p) => p.isPinned).length})</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAdminFilter('hidden')}
+                    className={`px-3 py-1.5 rounded-xl transition-all cursor-pointer ${
+                      adminFilter === 'hidden'
+                        ? 'bg-rose-500 text-white shadow-sm'
+                        : 'text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    Bị ẩn ({posts.filter((p) => p.status === 'hidden').length})
+                  </button>
+                </div>
+              </div>
+            )}
+
             {/* Quick Post Prompt Box */}
             <div
               onClick={() => setIsModalOpen(true)}

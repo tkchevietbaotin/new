@@ -36,6 +36,7 @@ export interface User {
   scanCount: number;
   co2SavedKg: number;
   joinedDate: string;
+  role?: 'admin' | 'moderator' | 'user';
 }
 
 export interface BoundingBox {
@@ -136,6 +137,7 @@ export interface Post {
     name: string;
     avatar: string;
     rankTitle: string;
+    role?: 'admin' | 'moderator' | 'user';
   };
   content: string;
   imageUrl?: string;
@@ -145,6 +147,10 @@ export interface Post {
   likes: string[]; // list of user ids who liked
   comments: Comment[];
   createdAt: string;
+  status?: 'approved' | 'pending' | 'hidden'; // Trạng thái kiểm duyệt
+  isPinned?: boolean; // Ghim bởi Quản trị viên
+  moderatedBy?: string; // Tên Admin thực hiện kiểm duyệt
+  moderatedAt?: string;
 }
 
 export interface Challenge {

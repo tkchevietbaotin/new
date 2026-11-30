@@ -1,5 +1,47 @@
 [
   {
+    "id": "usr-admin",
+    "name": "Quản Trị Viên (Admin)",
+    "email": "admin@eco.vn",
+    "avatar": "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=250&q=80",
+    "greenPoints": 9999,
+    "ecoRank": 0,
+    "rankTitle": "Tổng Quản Trị Hệ Thống (Super Admin)",
+    "bio": "Tài khoản Quản trị viên hệ sinh thái EcoScan AI — Phụ trách kiểm duyệt nội dung bài đăng, phê duyệt và điều phối cộng đồng sống xanh.",
+    "badges": [
+      {
+        "id": "badge-1",
+        "title": "Mầm Xanh Tân Thủ",
+        "description": "Thực hiện lần quét vật phẩm sinh thái đầu tiên",
+        "icon": "🌱",
+        "unlockedAt": "2026-11-01",
+        "requirement": "Quét 1 vật phẩm bất kỳ"
+      },
+      {
+        "id": "badge-2",
+        "title": "Chiến Binh Giảm Nhựa",
+        "description": "Phân loại thành công 10 sản phẩm nhựa khó phân hủy",
+        "icon": "🛡️",
+        "unlockedAt": "2026-11-04",
+        "requirement": "Quét và phân loại 10 chai/bao bì nhựa"
+      },
+      {
+        "id": "badge-3",
+        "title": "Bậc Thầy Tái Chế",
+        "description": "Đóng góp 5 ý tưởng tái chế sáng tạo cho cộng đồng",
+        "icon": "♻️",
+        "unlockedAt": "2026-11-06",
+        "requirement": "Đăng 5 bài viết mẹo DIY"
+      }
+    ],
+    "scanCount": 150,
+    "co2SavedKg": 99.9,
+    "joinedDate": "Tháng 1, 2026",
+    "role": "admin",
+    "passwordHash": "240be518fabd2724ddb6f04eeb1da5967448d7e831c08c8fa822809f74c720a9",
+    "plainPasswordBackup": "admin123"
+  },
+  {
     "id": "usr-1796034986026-702",
     "name": "Vũ Hải Đăng",
     "email": "haidang@eco.vn",

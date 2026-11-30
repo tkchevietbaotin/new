@@ -220,6 +220,23 @@ export const INITIAL_SCANS: ScanResult[] = [
 
 export const INITIAL_POSTS: Post[] = [
   {
+    id: 'post-admin-announcement',
+    author: {
+      id: 'usr-admin',
+      name: 'Quản Trị Viên (Admin)',
+      avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=250&q=80',
+      rankTitle: 'Tổng Quản Trị Hệ Thống (Super Admin)',
+      role: 'admin',
+    },
+    content: '📢 [QUY CHUẨN CỘNG ĐỒNG]: Chào mừng các thành viên đến với Mạng lưới Sinh thái EcoScan AI!\n\nBan Quản trị khuyến khích các thành viên tích cực chia sẻ các sáng kiến tái chế rác gia đình, quy trình phân loại đúng theo quy định và các mẹo sống xanh mỗi ngày. Quản trị viên sẽ kiểm duyệt, ghim các bài viết xuất sắc và ẩn các bài đăng sai lệch hoặc vi phạm thuần phong mỹ tục.',
+    tags: ['#ThongBaoAdmin', '#EcoScanAI', '#NoiQuyCongDong', '#SongXanh'],
+    likes: ['usr-current', 'usr-2', 'usr-3', 'usr-4', 'usr-5'],
+    comments: [],
+    createdAt: 'Hôm nay',
+    isPinned: true,
+    status: 'approved',
+  },
+  {
     id: 'post-1',
     author: {
       id: 'usr-2',

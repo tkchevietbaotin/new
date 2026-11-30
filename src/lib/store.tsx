@@ -55,6 +55,9 @@ interface EcoStoreContextType {
   createPost: (content: string, imageUrl?: string, scanItemName?: string, tags?: string[]) => Post;
   likePost: (postId: string) => void;
   addComment: (postId: string, text: string) => void;
+  deletePost: (postId: string) => void;
+  togglePinPost: (postId: string) => void;
+  moderatePost: (postId: string, status: 'approved' | 'hidden', note?: string) => void;
   claimChallenge: (challengeId: string) => void;
   updateUserBio: (bio: string) => void;
   // New features:
@@ -739,6 +742,7 @@ export function EcoStoreProvider({ children }: { children: React.ReactNode }) {
           name: user.name,
           avatar: user.avatar,
           rankTitle: user.rankTitle,
+          role: user.role,
         }
       : {
           id: 'usr-guest',
@@ -821,6 +825,32 @@ export function EcoStoreProvider({ children }: { children: React.ReactNode }) {
           comments: [...post.comments, newComment],
         };
       })
+    );
+  };
+
+  const deletePost = (postId: string) => {
+    setPosts((prev) => prev.filter((p) => p.id !== postId));
+  };
+
+  const togglePinPost = (postId: string) => {
+    setPosts((prev) =>
+      prev.map((p) => (p.id === postId ? { ...p, isPinned: !p.isPinned } : p))
+    );
+  };
+
+  const moderatePost = (postId: string, status: 'approved' | 'hidden', note?: string) => {
+    setPosts((prev) =>
+      prev.map((p) =>
+        p.id === postId
+          ? {
+              ...p,
+              status,
+              moderationNote: note,
+              moderatedBy: user?.name || 'Admin',
+              moderatedAt: new Date().toLocaleDateString('vi-VN'),
+            }
+          : p
+      )
     );
   };
 
@@ -1055,6 +1085,9 @@ export function EcoStoreProvider({ children }: { children: React.ReactNode }) {
         createPost,
         likePost,
         addComment,
+        deletePost,
+        togglePinPost,
+        moderatePost,
         claimChallenge,
         updateUserBio,
         sendChatMessage,
