@@ -3,8 +3,20 @@ import { registerUser } from '@/lib/server-auth';
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
-    const { name, email, password } = body;
+    let body: any = {};
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'Dữ liệu gửi lên không đúng định dạng JSON.',
+        },
+        { status: 400 }
+      );
+    }
+
+    const { name, email, password } = body || {};
 
     if (!name || !email || !password) {
       return NextResponse.json(
@@ -22,7 +34,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         {
           success: false,
-          error: result.error,
+          error: result.error || 'Đăng ký tài khoản không thành công.',
         },
         { status: 400 }
       );
@@ -36,12 +48,12 @@ export async function POST(req: NextRequest) {
       },
       { status: 201 }
     );
-  } catch (error) {
+  } catch (error: any) {
     console.error('API /api/auth/register Error:', error);
     return NextResponse.json(
       {
         success: false,
-        error: 'Có lỗi xảy ra trên máy chủ khi đăng ký tài khoản.',
+        error: error?.message || 'Có lỗi xảy ra trên máy chủ khi đăng ký tài khoản.',
       },
       { status: 500 }
     );

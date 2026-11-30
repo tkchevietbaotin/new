@@ -642,17 +642,24 @@ export function EcoStoreProvider({ children }: { children: React.ReactNode }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name, email, password }),
       });
-      const data = await res.json();
-      if (!res.ok || !data.success) {
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data?.success && data?.user) {
+        setUser(data.user);
+        setUsers((prev) => [data.user, ...prev]);
+        return { success: true, user: data.user };
+      }
+      if (data?.error) {
         return {
           success: false,
-          error: data.error || 'Đăng ký tài khoản không thành công.',
+          error: data.error,
         };
       }
-      setUser(data.user);
-      setUsers((prev) => [data.user, ...prev]);
-      return { success: true, user: data.user };
+      return {
+        success: false,
+        error: 'Đăng ký tài khoản không thành công. Vui lòng thử lại.',
+      };
     } catch (err: any) {
+      console.warn('Lỗi kết nối khi registerWithServer:', err);
       return {
         success: false,
         error: err?.message || 'Không thể kết nối đến máy chủ đăng ký.',

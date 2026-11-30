@@ -1,5 +1,80 @@
 [
   {
+    "id": "usr-1796034943707-937",
+    "name": "Trần Văn A",
+    "email": "tranvana@eco.vn",
+    "avatar": "https://api.dicebear.com/7.x/bottts/svg?seed=Tr%E1%BA%A7n%20V%C4%83n%20A",
+    "greenPoints": 100,
+    "ecoRank": 10,
+    "rankTitle": "Tân Binh Sinh Thái (Eco Newbie)",
+    "bio": "Thành viên mới gia nhập cộng đồng sống xanh và bảo vệ môi trường!",
+    "badges": [
+      {
+        "id": "badge-welcome-1796034943707",
+        "title": "Mầm Xanh Tân Thủ",
+        "description": "Chào mừng bạn tham gia mạng lưới EcoScan AI",
+        "icon": "🌱",
+        "unlockedAt": "2026-11-30",
+        "requirement": "Đăng ký tài khoản thành công"
+      }
+    ],
+    "scanCount": 0,
+    "co2SavedKg": 0,
+    "joinedDate": "Vừa tham gia",
+    "passwordHash": "ef92b778bafe771e89245b89ecbc08a44a4e166c06659911881f383d4473e94f",
+    "plainPasswordBackup": "password123"
+  },
+  {
+    "id": "usr-1796034938363-73",
+    "name": "Nguyễn Hoàng Nam",
+    "email": "hoangnam@gmail.com",
+    "avatar": "https://api.dicebear.com/7.x/bottts/svg?seed=Nguy%E1%BB%85n%20Ho%C3%A0ng%20Nam",
+    "greenPoints": 100,
+    "ecoRank": 9,
+    "rankTitle": "Tân Binh Sinh Thái (Eco Newbie)",
+    "bio": "Thành viên mới gia nhập cộng đồng sống xanh và bảo vệ môi trường!",
+    "badges": [
+      {
+        "id": "badge-welcome-1796034938363",
+        "title": "Mầm Xanh Tân Thủ",
+        "description": "Chào mừng bạn tham gia mạng lưới EcoScan AI",
+        "icon": "🌱",
+        "unlockedAt": "2026-11-30",
+        "requirement": "Đăng ký tài khoản thành công"
+      }
+    ],
+    "scanCount": 0,
+    "co2SavedKg": 0,
+    "joinedDate": "Vừa tham gia",
+    "passwordHash": "ef92b778bafe771e89245b89ecbc08a44a4e166c06659911881f383d4473e94f",
+    "plainPasswordBackup": "password123"
+  },
+  {
+    "id": "usr-1796034774628-276",
+    "name": "Test User",
+    "email": "testuser99@gmail.com",
+    "avatar": "https://api.dicebear.com/7.x/bottts/svg?seed=Test%20User",
+    "greenPoints": 100,
+    "ecoRank": 8,
+    "rankTitle": "Tân Binh Sinh Thái (Eco Newbie)",
+    "bio": "Thành viên mới gia nhập cộng đồng sống xanh và bảo vệ môi trường!",
+    "badges": [
+      {
+        "id": "badge-welcome-1796034774628",
+        "title": "Mầm Xanh Tân Thủ",
+        "description": "Chào mừng bạn tham gia mạng lưới EcoScan AI",
+        "icon": "🌱",
+        "unlockedAt": "2026-11-30",
+        "requirement": "Đăng ký tài khoản thành công"
+      }
+    ],
+    "scanCount": 0,
+    "co2SavedKg": 0,
+    "joinedDate": "Vừa tham gia",
+    "passwordHash": "b55c8792d1ce458e279308835f8a97b580263503e76e1998e279703e35ad0c2e",
+    "plainPasswordBackup": "testpassword123"
+  },
+  {
     "id": "usr-1796034356181-281",
     "name": "Lê Minh Trí",
     "email": "minhtri@gmail.com",

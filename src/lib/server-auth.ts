@@ -5,11 +5,14 @@ import { User, Badge } from '@/types';
 
 export interface ServerUserRecord extends User {
   passwordHash: string;
-  plainPasswordBackup?: string; // Để debug hoặc hỗ trợ khôi phục an toàn
+  plainPasswordBackup?: string;
 }
 
 const DATA_DIR = path.join(process.cwd(), 'data');
 const USERS_FILE = path.join(DATA_DIR, 'users.json');
+
+// Bộ nhớ cache fallback đảm bảo không bao giờ bị gián đoạn dù có lỗi I/O file
+let inMemoryUsersCache: ServerUserRecord[] | null = null;
 
 export const INITIAL_BADGES_SERVER: Badge[] = [
   {
@@ -39,7 +42,7 @@ export const INITIAL_BADGES_SERVER: Badge[] = [
 ];
 
 export function hashPassword(password: string): string {
-  return crypto.createHash('sha256').update(password.trim()).digest('hex');
+  return crypto.createHash('sha256').update((password || '').trim()).digest('hex');
 }
 
 const SEED_USERS: ServerUserRecord[] = [
@@ -126,34 +129,44 @@ const SEED_USERS: ServerUserRecord[] = [
 ];
 
 export function ensureUsersFile(): ServerUserRecord[] {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-  }
-
-  if (!fs.existsSync(USERS_FILE)) {
-    fs.writeFileSync(USERS_FILE, JSON.stringify(SEED_USERS, null, 2), 'utf-8');
-    return SEED_USERS;
+  if (inMemoryUsersCache && inMemoryUsersCache.length > 0) {
+    return inMemoryUsersCache;
   }
 
   try {
-    const raw = fs.readFileSync(USERS_FILE, 'utf-8');
-    const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed) && parsed.length > 0) {
-      return parsed as ServerUserRecord[];
+    if (!fs.existsSync(DATA_DIR)) {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
     }
-  } catch (err) {
-    console.error('Error reading users.json, re-seeding:', err);
-  }
 
-  fs.writeFileSync(USERS_FILE, JSON.stringify(SEED_USERS, null, 2), 'utf-8');
-  return SEED_USERS;
+    if (fs.existsSync(USERS_FILE)) {
+      const raw = fs.readFileSync(USERS_FILE, 'utf-8');
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        inMemoryUsersCache = parsed as ServerUserRecord[];
+        return inMemoryUsersCache;
+      }
+    }
+
+    fs.writeFileSync(USERS_FILE, JSON.stringify(SEED_USERS, null, 2), 'utf-8');
+    inMemoryUsersCache = [...SEED_USERS];
+    return inMemoryUsersCache;
+  } catch (err) {
+    console.warn('Lưu ý filesystem trong ensureUsersFile, dùng in-memory cache:', err);
+    inMemoryUsersCache = inMemoryUsersCache || [...SEED_USERS];
+    return inMemoryUsersCache;
+  }
 }
 
 export function saveUsers(users: ServerUserRecord[]): void {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
+  inMemoryUsersCache = users;
+  try {
+    if (!fs.existsSync(DATA_DIR)) {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+    }
+    fs.writeFileSync(USERS_FILE, JSON.stringify(users, null, 2), 'utf-8');
+  } catch (err) {
+    console.warn('Lưu ý filesystem trong saveUsers, dữ liệu đã lưu trong bộ nhớ máy chủ:', err);
   }
-  fs.writeFileSync(USERS_FILE, JSON.stringify(users, null, 2), 'utf-8');
 }
 
 export function sanitizeUser(user: ServerUserRecord): User {
@@ -163,14 +176,15 @@ export function sanitizeUser(user: ServerUserRecord): User {
 
 export function findUserByIdentifier(identifier: string): ServerUserRecord | null {
   const users = ensureUsersFile();
-  const clean = identifier.trim().toLowerCase();
+  const clean = (identifier || '').trim().toLowerCase();
+  if (!clean) return null;
   
   return (
     users.find(
       (u) =>
-        u.email.toLowerCase() === clean ||
-        u.name.toLowerCase() === clean ||
-        u.id.toLowerCase() === clean
+        (u?.email && u.email.toLowerCase() === clean) ||
+        (u?.name && u.name.toLowerCase() === clean) ||
+        (u?.id && u.id.toLowerCase() === clean)
     ) || null
   );
 }
@@ -179,8 +193,8 @@ export function verifyUserCredentials(
   identifier: string,
   rawPassword: string
 ): { success: boolean; user?: User; error?: string; code?: 'NOT_FOUND' | 'WRONG_PASSWORD' } {
-  const cleanIdentifier = identifier.trim();
-  const cleanPassword = rawPassword.trim();
+  const cleanIdentifier = (identifier || '').trim();
+  const cleanPassword = (rawPassword || '').trim();
 
   if (!cleanIdentifier) {
     return { success: false, error: 'Vui lòng nhập Email hoặc Tên tài khoản.', code: 'NOT_FOUND' };
@@ -222,70 +236,78 @@ export function registerUser(
   emailOrUsername: string,
   password: string
 ): { success: boolean; user?: User; error?: string } {
-  const cleanName = name.trim();
-  const cleanEmail = emailOrUsername.trim().toLowerCase();
-  const cleanPassword = password.trim();
+  try {
+    const cleanName = (name || '').trim();
+    const cleanEmail = (emailOrUsername || '').trim().toLowerCase();
+    const cleanPassword = (password || '').trim();
 
-  if (cleanName.length < 2) {
-    return { success: false, error: 'Họ và tên cần ít nhất 2 ký tự.' };
-  }
-  if (cleanEmail.length < 3) {
-    return { success: false, error: 'Email hoặc tên tài khoản không hợp lệ.' };
-  }
-  if (cleanPassword.length < 6) {
-    return { success: false, error: 'Mật khẩu phải có độ dài tối thiểu 6 ký tự.' };
-  }
+    if (cleanName.length < 2) {
+      return { success: false, error: 'Họ và tên cần ít nhất 2 ký tự.' };
+    }
+    if (cleanEmail.length < 3) {
+      return { success: false, error: 'Email hoặc tên tài khoản không hợp lệ.' };
+    }
+    if (cleanPassword.length < 6) {
+      return { success: false, error: 'Mật khẩu phải có độ dài tối thiểu 6 ký tự.' };
+    }
 
-  const users = ensureUsersFile();
-  const existing = users.find(
-    (u) =>
-      u.email.toLowerCase() === cleanEmail ||
-      u.name.toLowerCase() === cleanName.toLowerCase()
-  );
+    const users = ensureUsersFile();
+    const existing = users.find(
+      (u) =>
+        (u?.email && u.email.toLowerCase() === cleanEmail) ||
+        (u?.name && u.name.toLowerCase() === cleanName.toLowerCase())
+    );
 
-  if (existing) {
+    if (existing) {
+      return {
+        success: false,
+        error: 'Email hoặc Tên tài khoản này đã được đăng ký trên hệ sinh thái EcoScan. Vui lòng chọn thông tin khác hoặc chuyển sang Đăng nhập.',
+      };
+    }
+
+    const finalEmail = cleanEmail.includes('@') ? cleanEmail : `${cleanEmail}@eco.vn`;
+    const seedForAvatar = encodeURIComponent(cleanName);
+
+    const newUserRecord: ServerUserRecord = {
+      id: `usr-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      name: cleanName,
+      email: finalEmail,
+      avatar: `https://api.dicebear.com/7.x/bottts/svg?seed=${seedForAvatar}`,
+      greenPoints: 100,
+      ecoRank: users.length + 1,
+      rankTitle: 'Tân Binh Sinh Thái (Eco Newbie)',
+      bio: 'Thành viên mới gia nhập cộng đồng sống xanh và bảo vệ môi trường!',
+      badges: [
+        {
+          id: `badge-welcome-${Date.now()}`,
+          title: 'Mầm Xanh Tân Thủ',
+          description: 'Chào mừng bạn tham gia mạng lưới EcoScan AI',
+          icon: '🌱',
+          unlockedAt: new Date().toISOString().split('T')[0],
+          requirement: 'Đăng ký tài khoản thành công',
+        },
+      ],
+      scanCount: 0,
+      co2SavedKg: 0,
+      joinedDate: 'Vừa tham gia',
+      passwordHash: hashPassword(cleanPassword),
+      plainPasswordBackup: cleanPassword,
+    };
+
+    users.unshift(newUserRecord);
+    saveUsers(users);
+
+    return {
+      success: true,
+      user: sanitizeUser(newUserRecord),
+    };
+  } catch (err: any) {
+    console.error('Lỗi trong registerUser:', err);
     return {
       success: false,
-      error: 'Email hoặc Tên tài khoản này đã được đăng ký trên hệ sinh thái EcoScan. Vui lòng chọn thông tin khác hoặc chuyển sang Đăng nhập.',
+      error: err?.message || 'Có lỗi xảy ra khi xử lý tạo tài khoản.',
     };
   }
-
-  const finalEmail = cleanEmail.includes('@') ? cleanEmail : `${cleanEmail}@eco.vn`;
-  const seedForAvatar = encodeURIComponent(cleanName);
-
-  const newUserRecord: ServerUserRecord = {
-    id: `usr-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-    name: cleanName,
-    email: finalEmail,
-    avatar: `https://api.dicebear.com/7.x/bottts/svg?seed=${seedForAvatar}`,
-    greenPoints: 100,
-    ecoRank: users.length + 1,
-    rankTitle: 'Tân Binh Sinh Thái (Eco Newbie)',
-    bio: 'Thành viên mới gia nhập cộng đồng sống xanh và bảo vệ môi trường!',
-    badges: [
-      {
-        id: `badge-welcome-${Date.now()}`,
-        title: 'Mầm Xanh Tân Thủ',
-        description: 'Chào mừng bạn tham gia mạng lưới EcoScan AI',
-        icon: '🌱',
-        unlockedAt: new Date().toISOString().split('T')[0],
-        requirement: 'Đăng ký tài khoản thành công',
-      },
-    ],
-    scanCount: 0,
-    co2SavedKg: 0,
-    joinedDate: 'Vừa tham gia',
-    passwordHash: hashPassword(cleanPassword),
-    plainPasswordBackup: cleanPassword,
-  };
-
-  users.unshift(newUserRecord);
-  saveUsers(users);
-
-  return {
-    success: true,
-    user: sanitizeUser(newUserRecord),
-  };
 }
 
 export function getAllPublicUsers(): User[] {
