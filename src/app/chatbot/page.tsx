@@ -260,6 +260,76 @@ export default function ChatbotPage() {
 
         {/* Right Column: Chat Stream */}
         <div className="lg:col-span-3 bg-white rounded-3xl border border-slate-200 flex flex-col h-[650px] shadow-sm overflow-hidden">
+          {/* Live Provider Switcher Bar */}
+          <div className="px-4 py-2.5 bg-slate-50/80 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+              <span className="text-slate-400 font-bold text-[10px] uppercase">Chế độ AI:</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setAiProvider('gemini');
+                  if (!geminiApiKey) handleOpenSettings();
+                }}
+                className={`px-2.5 py-1 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 border ${
+                  aiProvider === 'gemini' && geminiApiKey
+                    ? 'bg-teal-600 text-white border-teal-700 shadow-2xs'
+                    : 'bg-white text-slate-700 border-slate-200 hover:border-teal-300'
+                }`}
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>Gemini Vision</span>
+                {geminiApiKey ? (
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-300" />
+                ) : (
+                  <span className="text-[10px] opacity-70">(Cần Key)</span>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setAiProvider('chatgpt');
+                  if (!openaiApiKey) handleOpenSettings();
+                }}
+                className={`px-2.5 py-1 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 border ${
+                  aiProvider === 'chatgpt' && openaiApiKey
+                    ? 'bg-indigo-600 text-white border-indigo-700 shadow-2xs'
+                    : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-300'
+                }`}
+              >
+                <Bot className="w-3.5 h-3.5" />
+                <span>OpenAI ChatGPT</span>
+                {openaiApiKey ? (
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-300" />
+                ) : (
+                  <span className="text-[10px] opacity-70">(Cần Key)</span>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setAiProvider('ecobot')}
+                className={`px-2.5 py-1 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 border ${
+                  aiProvider === 'ecobot'
+                    ? 'bg-emerald-700 text-white border-emerald-800 shadow-2xs'
+                    : 'bg-white text-slate-700 border-slate-200 hover:border-emerald-300'
+                }`}
+              >
+                <Leaf className="w-3.5 h-3.5" />
+                <span>EcoBot Free (12k Mẫu)</span>
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleOpenSettings}
+              className="text-slate-500 hover:text-teal-700 text-[11px] font-semibold flex items-center gap-1 transition-colors"
+            >
+              <Settings className="w-3.5 h-3.5" />
+              <span>Đổi Key / Model</span>
+            </button>
+          </div>
+
           {/* Chat Stream Area */}
           <div className="flex-1 p-4 sm:p-6 overflow-y-auto space-y-4">
             {chatMessages.map((msg) => (
@@ -270,8 +340,10 @@ export default function ChatbotPage() {
                 }`}
               >
                 <div
-                  className={`flex gap-3 max-w-[88%] sm:max-w-[80%] ${
-                    msg.sender === 'user' ? 'flex-row-reverse' : 'flex-row'
+                  className={`flex gap-3 w-full ${
+                    msg.sender === 'user'
+                      ? 'max-w-[85%] sm:max-w-[75%] flex-row-reverse'
+                      : 'max-w-full sm:max-w-[94%] flex-row'
                   }`}
                 >
                   <div
