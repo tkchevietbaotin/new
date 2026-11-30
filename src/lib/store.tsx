@@ -58,6 +58,7 @@ interface EcoStoreContextType {
   sendChatMessage: (text: string, scanItemAttachment?: ScanResult, imageAttachment?: string) => Promise<void>;
   clearChat: () => void;
   addLocation: (loc: Omit<EcoLocation, 'id'>) => void;
+  resetToOfficialLocations: () => void;
   addAlert: (alert: Omit<EcoAlert, 'id' | 'reportedAt' | 'upvotes' | 'volunteersJoined'>) => void;
   upvoteAlert: (alertId: string) => void;
   joinAlertCampaign: (alertId: string) => void;
@@ -405,7 +406,22 @@ export function EcoStoreProvider({ children }: { children: React.ReactNode }) {
       if (savedChat) setChatMessages(JSON.parse(savedChat));
 
       const savedLocations = localStorage.getItem(STORAGE_KEYS.LOCATIONS);
-      if (savedLocations) setLocations(JSON.parse(savedLocations));
+      if (savedLocations) {
+        try {
+          const parsed = JSON.parse(savedLocations);
+          const hasDaNangOfficial = parsed.some((l: any) => l.id?.startsWith('dn-'));
+          if (hasDaNangOfficial && parsed.length >= 10) {
+            setLocations(parsed);
+          } else {
+            setLocations(INITIAL_LOCATIONS);
+            localStorage.setItem(STORAGE_KEYS.LOCATIONS, JSON.stringify(INITIAL_LOCATIONS));
+          }
+        } catch {
+          setLocations(INITIAL_LOCATIONS);
+        }
+      } else {
+        setLocations(INITIAL_LOCATIONS);
+      }
 
       const savedAlerts = localStorage.getItem(STORAGE_KEYS.ALERTS);
       if (savedAlerts) setAlerts(JSON.parse(savedAlerts));
@@ -855,6 +871,15 @@ export function EcoStoreProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const resetToOfficialLocations = () => {
+    setLocations(INITIAL_LOCATIONS);
+    try {
+      localStorage.setItem(STORAGE_KEYS.LOCATIONS, JSON.stringify(INITIAL_LOCATIONS));
+    } catch (e) {
+      console.warn(e);
+    }
+  };
+
   // Eco Alert methods
   const addAlert = (alertData: Omit<EcoAlert, 'id' | 'reportedAt' | 'upvotes' | 'volunteersJoined'>) => {
     const newAlert: EcoAlert = {
@@ -959,6 +984,7 @@ export function EcoStoreProvider({ children }: { children: React.ReactNode }) {
         sendChatMessage,
         clearChat,
         addLocation,
+        resetToOfficialLocations,
         addAlert,
         upvoteAlert,
         joinAlertCampaign,

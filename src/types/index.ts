@@ -151,7 +151,11 @@ export interface ChatMessage {
 
 // Digital Eco Map types
 export type LocationCategory =
-  | 'battery_ewaste'
+  | 'household_schedule' // 1. Thu gom rác thải sinh hoạt theo tuyến/giờ & Đơn vị điều phối
+  | 'bulky_waste'        // 2. Điểm tập kết rác thải cồng kềnh (bàn, ghế, tủ, nệm...)
+  | 'battery_recycling'  // 3. Điểm thu gom pin cũ & rác tái chế
+  | 'ondemand_service'   // 4. Dịch vụ thu gom theo yêu cầu / doanh nghiệp
+  | 'battery_ewaste'     // Tương thích ngược
   | 'recycling_center'
   | 'refill_station'
   | 'public_bin';
@@ -163,6 +167,7 @@ export interface EcoLocation {
   categoryNameVi: string;
   address: string;
   city: string;
+  district?: string;
   distanceKm: number;
   coordinates: { lat: number; lng: number };
   acceptedMaterials: string[];
@@ -170,6 +175,10 @@ export interface EcoLocation {
   phone: string;
   verified: boolean;
   rewardPointsBonus: number;
+  priceInfo?: string;
+  serviceType?: string;
+  notes?: string;
+  referenceLinks?: Array<{ title: string; url: string }>;
 }
 
 // Environmental Alerts & Hazards
