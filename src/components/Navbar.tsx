@@ -20,7 +20,6 @@ import {
   Bot,
   MapPin,
   AlertTriangle,
-  Database,
   UserCheck,
 } from 'lucide-react';
 
@@ -38,7 +37,6 @@ export default function Navbar() {
   const navLinks = [
     { href: '/', label: 'Trang chủ', icon: Leaf },
     { href: '/scan', label: 'Quét AI', icon: Scan, highlight: true },
-    { href: '/dataset', label: 'Kho Dataset', icon: Database },
     { href: '/chatbot', label: 'EcoBot', icon: Bot },
     { href: '/map', label: 'Bản đồ số', icon: MapPin },
     { href: '/alerts', label: 'Cảnh báo', icon: AlertTriangle, badge: activeAlertsCount },
