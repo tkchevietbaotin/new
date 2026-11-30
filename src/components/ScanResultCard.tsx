@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ScanResult } from '@/types';
+import { ScanResult, DetectedWasteItem } from '@/types';
 import {
   CheckCircle2,
   Clock,
@@ -21,9 +21,10 @@ import {
   ArrowRight,
   Recycle,
   Tag,
-  HelpCircle,
   PackageCheck,
   AlertTriangle,
+  Grid,
+  Check,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { useEcoStore } from '@/lib/store';
@@ -44,6 +45,48 @@ export default function ScanResultCard({
   const router = useRouter();
   const { sendChatMessage } = useEcoStore();
   const [showBoxes, setShowBoxes] = useState(true);
+
+  // Chuẩn hóa danh sách vật thể (hỗ trợ đa vật thể)
+  const detectedList: DetectedWasteItem[] =
+    result.detectedObjects && result.detectedObjects.length > 0
+      ? result.detectedObjects
+      : [
+          {
+            id: 'obj-1',
+            itemName: result.itemName,
+            wasteName: result.wasteName || result.itemName,
+            datasetCategory: result.category || 'plastic',
+            category: result.category,
+            categoryNameVi: result.categoryNameVi,
+            wasteClassification: result.wasteClassification || result.categoryNameVi,
+            wasteBinColor: result.wasteBinColor || 'Thùng rác tái chế màu Vàng / Trắng',
+            materialType: result.materialType,
+            canRecycle: result.canRecycle ?? (result.recyclability === 'high' || result.recyclability === 'medium'),
+            recyclability: result.recyclability,
+            recyclabilityStatus: result.recyclabilityStatus || 'Có thể tái chế',
+            recyclingProducts: result.recyclingProducts || [
+              'Hạt vật liệu tái sinh rPET / rHDPE chất lượng cao',
+              'Nguyên liệu kéo sợi dệt may công nghiệp',
+              'Chậu cây cảnh và khay chứa linh kiện tuần hoàn',
+            ],
+            actionGuide: result.actionGuide || result.disposalGuide || [
+              'Bước 1: Làm sạch cặn bẩn hoặc chất lỏng thừa bên trong.',
+              'Bước 2: Tách riêng các bộ phận khác chất liệu (nắp, nhãn, dây buộc).',
+              'Bước 3: Nén hoặc gấp bẹp để tối ưu thể tích lưu trữ.',
+              'Bước 4: Bỏ vào đúng thùng rác phân loại theo quy định tại địa phương.',
+            ],
+            ecoScore: result.ecoScore,
+            co2SavedKg: result.co2SavedKg,
+            decompositionTime: result.decompositionTime,
+            confidence: result.confidence,
+            box: (result.boundingBoxes?.[0]?.box as [number, number, number, number]) || [20, 25, 50, 60],
+            color: '#10b981',
+            datasetMatch: result.datasetMatch,
+          },
+        ];
+
+  const [selectedObjectId, setSelectedObjectId] = useState<string>(detectedList[0]?.id || 'obj-1');
+  const activeItem = detectedList.find((it) => it.id === selectedObjectId) || detectedList[0];
 
   // Trigger celebration confetti on mount
   useEffect(() => {
@@ -100,30 +143,14 @@ export default function ScanResultCard({
     }
   };
 
-  const badgeInfo = getRecyclabilityBadge(result.recyclability, result.canRecycle);
-
-  // Fallback bounding boxes if none provided
-  const boundingBoxes = result.boundingBoxes || [
-    {
-      label: `${result.itemName.split('/')[0].split('(')[0].trim()}`,
-      confidence: result.confidence,
-      box: [20, 25, 50, 60] as [number, number, number, number],
-      color: '#10b981',
-    },
-    {
-      label: 'Chi tiết phụ',
-      confidence: 0.92,
-      box: [15, 38, 20, 15] as [number, number, number, number],
-      color: '#3b82f6',
-    },
-  ];
+  const badgeInfo = getRecyclabilityBadge(activeItem.recyclability, activeItem.canRecycle);
 
   const materialBreakdowns = result.materialBreakdowns || [
     {
-      name: result.materialType.split(':')[0].split(',')[0],
+      name: activeItem.materialType.split(':')[0].split(',')[0],
       percentage: 85,
-      recyclable: result.canRecycle ?? (result.recyclability === 'high'),
-      color: '#10b981',
+      recyclable: activeItem.canRecycle ?? (activeItem.recyclability === 'high'),
+      color: activeItem.color || '#10b981',
     },
     {
       name: 'Tạp chất & Phụ gia bao bì',
@@ -133,15 +160,17 @@ export default function ScanResultCard({
     },
   ];
 
-  const actionSteps = result.actionGuide || result.disposalGuide || [
-    'Bước 1: Làm sạch cặn bẩn hoặc chất lỏng thừa bên trong.',
-    'Bước 2: Tách riêng các bộ phận khác chất liệu (nắp, nhãn, dây buộc).',
-    'Bước 3: Nén hoặc gấp bẹp để tối ưu thể tích lưu trữ.',
-    'Bước 4: Bỏ vào đúng thùng rác phân loại theo quy định tại địa phương.',
-  ];
+  const actionSteps = activeItem.actionGuide && activeItem.actionGuide.length > 0
+    ? activeItem.actionGuide
+    : [
+        'Bước 1: Làm sạch cặn bẩn hoặc chất lỏng thừa bên trong.',
+        'Bước 2: Tách riêng các bộ phận khác chất liệu (nắp, nhãn, dây buộc).',
+        'Bước 3: Nén hoặc gấp bẹp để tối ưu thể tích lưu trữ.',
+        'Bước 4: Bỏ vào đúng thùng rác phân loại theo quy định tại địa phương.',
+      ];
 
-  const recyclingProductsList = result.recyclingProducts && result.recyclingProducts.length > 0
-    ? result.recyclingProducts
+  const recyclingProductsList = activeItem.recyclingProducts && activeItem.recyclingProducts.length > 0
+    ? activeItem.recyclingProducts
     : [
         'Hạt vật liệu tái sinh rPET / rHDPE chất lượng cao',
         'Nguyên liệu kéo sợi dệt may công nghiệp',
@@ -149,7 +178,7 @@ export default function ScanResultCard({
       ];
 
   const handleAskChatGPT = () => {
-    const question = `Tôi vừa quét món đồ "${result.itemName}" (thuộc nhóm "${result.wasteClassification || result.categoryNameVi}"). Bạn hãy dùng trí tuệ ChatGPT phân tích sâu hơn: Có những mẹo tái sử dụng DIY sáng tạo nào tại nhà, và những sản phẩm tái chế giá trị cao nào có thể làm ra từ loại rác này?`;
+    const question = `Tôi vừa quét món đồ "${activeItem.itemName}" (thuộc nhóm "${activeItem.wasteClassification || activeItem.categoryNameVi}"). Bạn hãy dùng trí tuệ ChatGPT phân tích sâu hơn: Có những mẹo tái sử dụng DIY sáng tạo nào tại nhà, và những sản phẩm tái chế giá trị cao nào có thể làm ra từ loại rác này?`;
     sendChatMessage(question, result);
     if (onAskChatbot) {
       onAskChatbot(result);
@@ -157,6 +186,8 @@ export default function ScanResultCard({
       router.push('/chatbot');
     }
   };
+
+  const activeDatasetMatch = activeItem.datasetMatch || result.datasetMatch;
 
   return (
     <div className="w-full glass-card rounded-3xl overflow-hidden border border-emerald-200/90 shadow-2xl transition-all animate-in fade-in zoom-in-95 duration-200">
@@ -168,16 +199,20 @@ export default function ScanResultCard({
           <div className="space-y-1.5">
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-emerald-100 text-xs font-bold">
               <Sparkles className="w-3.5 h-3.5" />
-              <span>Nhận diện AI hoàn tất (Độ chính xác: {Math.round(result.confidence * 100)}%)</span>
+              <span>
+                {detectedList.length > 1
+                  ? `Đã nhận diện ${detectedList.length} vật thể đồng thời (Độ chính xác: ${Math.round(activeItem.confidence * 100)}%)`
+                  : `Nhận diện AI hoàn tất (Độ chính xác: ${Math.round(result.confidence * 100)}%)`}
+              </span>
             </div>
             <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
-              {result.itemName}
+              {detectedList.length > 1 ? result.itemName : activeItem.itemName}
             </h2>
             <p className="text-emerald-100 text-xs sm:text-sm font-medium flex items-center gap-2">
               <Layers className="w-4 h-4 text-emerald-300" />
-              <span>{result.categoryNameVi}</span>
+              <span>{activeItem.categoryNameVi}</span>
               <span className="text-emerald-300/60">•</span>
-              <span className="text-emerald-200 font-normal">{result.materialType}</span>
+              <span className="text-emerald-200 font-normal">{activeItem.materialType}</span>
             </p>
           </div>
 
@@ -191,20 +226,85 @@ export default function ScanResultCard({
             </div>
             <div
               className={`w-14 h-14 rounded-2xl flex items-center justify-center font-black text-2xl shadow-inner ${
-                result.ecoScore >= 70
+                activeItem.ecoScore >= 70
                   ? 'bg-emerald-400 text-emerald-950'
-                  : result.ecoScore >= 40
+                  : activeItem.ecoScore >= 40
                   ? 'bg-amber-300 text-amber-950'
                   : 'bg-rose-400 text-rose-950'
               }`}
             >
-              {result.ecoScore}
+              {activeItem.ecoScore}
             </div>
           </div>
         </div>
       </div>
 
       <div className="p-6 sm:p-8 space-y-7">
+        {/* ========================================================================= */}
+        {/* MULTI-OBJECT SELECTOR BAR (Thanh chọn từng vật thể trong ảnh) */}
+        {/* ========================================================================= */}
+        {detectedList.length > 1 && (
+          <div className="p-4 sm:p-5 rounded-3xl bg-slate-900 text-white shadow-xl space-y-3.5 border border-slate-800 animate-in fade-in slide-in-from-top-2">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-3">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-tr from-emerald-500 to-teal-400 text-slate-950 font-black text-sm shadow-md">
+                  {detectedList.length}
+                </span>
+                <div>
+                  <h4 className="text-sm sm:text-base font-extrabold text-white flex items-center gap-2">
+                    <span>Phát hiện {detectedList.length} vật thể rác thải trong cùng một bức ảnh</span>
+                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-bold border border-emerald-500/30">
+                      Multi-Object
+                    </span>
+                  </h4>
+                  <p className="text-xs text-slate-400">
+                    Nhấp vào từng vật thể để đổi thông tin phân loại & hướng dẫn xử lý tương ứng
+                  </p>
+                </div>
+              </div>
+
+              <div className="text-xs text-slate-300 bg-white/10 px-3 py-1.5 rounded-xl self-start sm:self-auto flex items-center gap-1.5">
+                <TrendingDown className="w-3.5 h-3.5 text-emerald-400" />
+                <span>Tổng CO2 giảm:</span>
+                <strong className="text-emerald-400 font-bold">~ {result.co2SavedKg} kg</strong>
+              </div>
+            </div>
+
+            {/* Object Pills */}
+            <div className="flex flex-wrap gap-2.5">
+              {detectedList.map((item, idx) => {
+                const isSelected = item.id === selectedObjectId;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setSelectedObjectId(item.id)}
+                    className={`flex items-center gap-2.5 px-4 py-2.5 rounded-2xl text-xs font-bold transition-all transform cursor-pointer ${
+                      isSelected
+                        ? 'bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow-lg shadow-emerald-500/30 scale-102 ring-2 ring-white/40'
+                        : 'bg-slate-800/90 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-700/80 hover:border-slate-600'
+                    }`}
+                  >
+                    <span
+                      className="w-3 h-3 rounded-full flex-shrink-0 shadow-sm"
+                      style={{ backgroundColor: item.color }}
+                    />
+                    <div className="text-left">
+                      <p className="font-extrabold leading-tight">
+                        #{idx + 1}: {item.itemName.split('/')[0].split('(')[0].trim()}
+                      </p>
+                      <p className="text-[10px] opacity-80 font-normal">
+                        {item.categoryNameVi} • {Math.round(item.confidence * 100)}%
+                      </p>
+                    </div>
+                    {isSelected && <Check className="w-4 h-4 text-white ml-1 shrink-0" />}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         {/* ========================================================================= */}
         {/* 5 THÔNG TIN CỐT LÕI VỀ RÁC THẢI (BẮT BUỘC THEO QUY CHUẨN) */}
         {/* ========================================================================= */}
@@ -216,23 +316,25 @@ export default function ScanResultCard({
               </span>
               <div>
                 <h3 className="text-base sm:text-lg font-black text-slate-900 tracking-tight flex items-center gap-2">
-                  <span>5 Thông Tin Cốt Lõi Về Rác Thải Đã Quét</span>
+                  <span>5 Thông Tin Cốt Lõi: {activeItem.itemName.split('/')[0].split('(')[0].trim()}</span>
                   <span className="hidden sm:inline-block px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
                     Quy Chuẩn BVMT
                   </span>
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Phân tích tự động chuẩn hóa dựa trên bộ dữ liệu 12.259 mẫu thực tế & AI
+                  {detectedList.length > 1
+                    ? `Đang hiển thị thông số chi tiết cho Vật thể đang chọn (${activeItem.categoryNameVi})`
+                    : 'Phân tích tự động chuẩn hóa dựa trên bộ dữ liệu 12.259 mẫu thực tế & AI'}
                 </p>
               </div>
             </div>
 
             <button
               onClick={handleAskChatGPT}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold transition-all shadow-xs self-start sm:self-auto"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold transition-all shadow-xs self-start sm:self-auto cursor-pointer"
             >
               <Bot className="w-3.5 h-3.5" />
-              <span>Hỏi ChatGPT chi tiết hơn</span>
+              <span>Hỏi ChatGPT về món này</span>
             </button>
           </div>
 
@@ -248,10 +350,10 @@ export default function ScanResultCard({
                 </span>
               </div>
               <p className="text-base font-extrabold text-slate-900 pt-0.5">
-                {result.wasteName || result.itemName}
+                {activeItem.wasteName || activeItem.itemName}
               </p>
               <p className="text-xs text-slate-600 leading-relaxed">
-                <strong>Chất liệu chính:</strong> {result.materialType}
+                <strong>Chất liệu chính:</strong> {activeItem.materialType}
               </p>
             </div>
 
@@ -266,11 +368,11 @@ export default function ScanResultCard({
                 </span>
               </div>
               <p className="text-base font-extrabold text-teal-900 pt-0.5">
-                {result.wasteClassification || result.categoryNameVi}
+                {activeItem.wasteClassification || activeItem.categoryNameVi}
               </p>
               <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold">
                 <span>Thùng rác quy định:</span>
-                <span className="font-bold">{result.wasteBinColor || 'Thùng rác tái chế màu Vàng / Trắng'}</span>
+                <span className="font-bold">{activeItem.wasteBinColor || 'Thùng rác tái chế màu Vàng / Trắng'}</span>
               </div>
             </div>
 
@@ -293,7 +395,7 @@ export default function ScanResultCard({
                 </span>
               </div>
               <p className="text-xs text-slate-600 leading-relaxed">
-                {result.recyclabilityStatus || badgeInfo.text}
+                {activeItem.recyclabilityStatus || badgeInfo.text}
               </p>
             </div>
 
@@ -352,40 +454,56 @@ export default function ScanResultCard({
           </div>
         </div>
 
-        {/* Scanned Image with AI Bounding Box Overlays */}
-        <div className="relative rounded-3xl overflow-hidden bg-slate-900 border-2 border-emerald-500/30 max-h-80 flex items-center justify-center shadow-lg">
+        {/* Scanned Image with AI Multi-Object Bounding Box Overlays */}
+        <div className="relative rounded-3xl overflow-hidden bg-slate-900 border-2 border-emerald-500/30 max-h-96 flex items-center justify-center shadow-lg">
           <img
             src={result.imageUrl}
-            alt={result.itemName}
-            className="w-full h-72 sm:h-80 object-cover opacity-90"
+            alt={activeItem.itemName}
+            className="w-full h-80 sm:h-96 object-cover opacity-90"
           />
 
           {/* AI Bounding Boxes */}
           {showBoxes && (
             <div className="absolute inset-0 pointer-events-none">
-              {boundingBoxes.map((box, idx) => (
-                <div
-                  key={idx}
-                  style={{
-                    top: `${box.box[0]}%`,
-                    left: `${box.box[1]}%`,
-                    width: `${box.box[2]}%`,
-                    height: `${box.box[3]}%`,
-                    borderColor: box.color,
-                  }}
-                  className="absolute border-2 rounded-xl shadow-xs transition-all animate-in fade-in duration-300"
-                >
-                  <span
-                    style={{ backgroundColor: box.color }}
-                    className="absolute -top-5 left-0 px-2 py-0.5 rounded-md text-[10px] font-extrabold text-white whitespace-nowrap shadow-md flex items-center gap-1"
+              {detectedList.map((item, idx) => {
+                const isSelected = item.id === selectedObjectId;
+                const box = item.box || [15, 20, 50, 55];
+                return (
+                  <div
+                    key={item.id}
+                    onClick={() => setSelectedObjectId(item.id)}
+                    style={{
+                      top: `${box[0]}%`,
+                      left: `${box[1]}%`,
+                      width: `${box[2]}%`,
+                      height: `${box[3]}%`,
+                      borderColor: item.color,
+                    }}
+                    className={`absolute rounded-xl transition-all duration-300 cursor-pointer pointer-events-auto ${
+                      isSelected
+                        ? 'border-4 ring-4 ring-white/50 z-20 shadow-2xl scale-[1.01]'
+                        : 'border-2 opacity-80 hover:opacity-100 hover:border-3'
+                    }`}
                   >
-                    <Box className="w-2.5 h-2.5" />
-                    <span>
-                      {box.label} ({Math.round(box.confidence * 100)}%)
+                    <span
+                      style={{ backgroundColor: item.color }}
+                      className={`absolute -top-6 left-0 px-2 py-0.5 rounded-md text-[10px] font-extrabold text-white whitespace-nowrap shadow-md flex items-center gap-1 transition-transform ${
+                        isSelected ? 'scale-105 ring-2 ring-white z-30' : ''
+                      }`}
+                    >
+                      <Box className="w-2.5 h-2.5" />
+                      <span>
+                        #{idx + 1}: {item.itemName.split('/')[0].split('(')[0].trim()} ({Math.round(item.confidence * 100)}%)
+                      </span>
+                      {isSelected && (
+                        <span className="bg-white text-slate-900 px-1 py-0.2 rounded text-[8px] font-black uppercase ml-1">
+                          Đang xem
+                        </span>
+                      )}
                     </span>
-                  </span>
-                </div>
-              ))}
+                  </div>
+                );
+              })}
             </div>
           )}
 
@@ -393,7 +511,7 @@ export default function ScanResultCard({
           <div className="absolute bottom-3 right-3 z-10">
             <button
               onClick={() => setShowBoxes(!showBoxes)}
-              className="px-3 py-1.5 rounded-xl bg-black/70 hover:bg-black/90 backdrop-blur-md text-white text-xs font-semibold flex items-center gap-1.5 shadow-md border border-white/20 transition-all"
+              className="px-3 py-1.5 rounded-xl bg-black/70 hover:bg-black/90 backdrop-blur-md text-white text-xs font-semibold flex items-center gap-1.5 shadow-md border border-white/20 transition-all cursor-pointer"
             >
               <Eye className="w-3.5 h-3.5 text-emerald-400" />
               <span>{showBoxes ? 'Ẩn khung AI' : 'Hiện khung AI'}</span>
@@ -402,7 +520,7 @@ export default function ScanResultCard({
         </div>
 
         {/* Dataset Archive Ground Truth Reference */}
-        {result.datasetMatch && (
+        {activeDatasetMatch && (
           <div className="p-5 rounded-3xl bg-indigo-50/70 border border-indigo-200/90 space-y-3 shadow-xs">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
@@ -411,8 +529,9 @@ export default function ScanResultCard({
                   <span>Đối Chiếu Với Kho Dữ Liệu Thực Tế (Archive Dataset):</span>
                 </h4>
                 <p className="text-xs text-indigo-700 mt-0.5">
-                  Khớp với nhóm <strong>{result.datasetMatch.categoryNameVi} (`{result.datasetMatch.categoryKey}`)</strong> — đối chiếu với{' '}
-                  <strong>{result.datasetMatch.totalDatasetSamples.toLocaleString()} mẫu thực tế</strong> trong kho dữ liệu archive.
+                  Vật thể <strong>{activeItem.itemName.split('/')[0].split('(')[0].trim()}</strong> khớp với nhóm{' '}
+                  <strong>{activeDatasetMatch.categoryNameVi} (`{activeDatasetMatch.categoryKey}`)</strong> — đối chiếu với{' '}
+                  <strong>{activeDatasetMatch.totalDatasetSamples.toLocaleString()} mẫu thực tế</strong> trong kho dữ liệu archive.
                 </p>
               </div>
               <Link
@@ -427,10 +546,10 @@ export default function ScanResultCard({
             {/* Reference Sample Images from Archive */}
             <div className="space-y-1.5 pt-1 border-t border-indigo-100">
               <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">
-                Mẫu đối chứng tương đồng trong kho lưu trữ:
+                Mẫu đối chứng tương đồng trong kho lưu trữ ({activeDatasetMatch.categoryNameVi}):
               </span>
               <div className="grid grid-cols-3 gap-2.5">
-                {result.datasetMatch.sampleImages.map((sample, idx) => (
+                {activeDatasetMatch.sampleImages.map((sample, idx) => (
                   <div
                     key={idx}
                     className="rounded-2xl overflow-hidden border border-indigo-200 bg-slate-900 relative group aspect-square shadow-xs"
@@ -455,7 +574,7 @@ export default function ScanResultCard({
           <div className="flex items-center justify-between">
             <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
               <PieChart className="w-3.5 h-3.5 text-emerald-600" />
-              <span>Phân Tích Thành Phần Vật Liệu:</span>
+              <span>Phân Tích Thành Phần Vật Liệu ({activeItem.itemName.split('/')[0].split('(')[0].trim()}):</span>
             </h4>
             <span className="text-[11px] text-slate-400">Độ chính xác cao</span>
           </div>
@@ -492,7 +611,7 @@ export default function ScanResultCard({
               <TrendingDown className="w-3.5 h-3.5" /> Giảm phát thải CO2
             </span>
             <p className="text-xl font-extrabold text-emerald-800">
-              ~ {result.co2SavedKg} kg CO₂
+              ~ {activeItem.co2SavedKg} kg CO₂
             </p>
             <p className="text-[11px] text-emerald-600">tương đương trồng 0.5 cây non</p>
           </div>
@@ -503,7 +622,7 @@ export default function ScanResultCard({
               <Clock className="w-3.5 h-3.5 text-slate-500" /> Thời gian phân hủy tự nhiên
             </span>
             <p className="text-sm font-bold text-slate-800 leading-snug pt-1">
-              {result.decompositionTime}
+              {activeItem.decompositionTime}
             </p>
           </div>
         </div>
@@ -531,9 +650,9 @@ export default function ScanResultCard({
           <button
             type="button"
             onClick={onReset}
-            className="px-5 py-2.5 rounded-2xl border border-slate-300 text-slate-700 hover:bg-slate-100 font-bold text-sm flex items-center gap-2 transition-all"
+            className="px-5 py-2.5 rounded-2xl border border-slate-300 text-slate-700 hover:bg-slate-100 font-bold text-sm flex items-center gap-2 transition-all cursor-pointer"
           >
-            <RotateCcw className="w-4 h-4" /> Quét món khác
+            <RotateCcw className="w-4 h-4" /> Quét ảnh khác
           </button>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -541,17 +660,17 @@ export default function ScanResultCard({
             <button
               type="button"
               onClick={handleAskChatGPT}
-              className="px-4 py-2.5 rounded-2xl bg-teal-50 hover:bg-teal-100 border border-teal-200 text-teal-800 font-bold text-sm flex items-center gap-2 transition-all shadow-xs"
+              className="px-4 py-2.5 rounded-2xl bg-teal-50 hover:bg-teal-100 border border-teal-200 text-teal-800 font-bold text-sm flex items-center gap-2 transition-all shadow-xs cursor-pointer"
             >
               <Bot className="w-4 h-4 text-teal-600" />
-              <span>Hỏi ChatGPT</span>
+              <span>Hỏi ChatGPT về món này</span>
             </button>
 
             {/* Share to Community */}
             <button
               type="button"
               onClick={() => onShareToCommunity(result)}
-              className="px-6 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:opacity-95 text-white font-bold text-sm shadow-md shadow-emerald-600/30 flex items-center gap-2 transition-all transform active:scale-95"
+              className="px-6 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:opacity-95 text-white font-bold text-sm shadow-md shadow-emerald-600/30 flex items-center gap-2 transition-all transform active:scale-95 cursor-pointer"
             >
               <Share2 className="w-4 h-4" /> Chia sẻ lên Cộng đồng (+30 GP)
             </button>

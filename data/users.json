@@ -1,5 +1,30 @@
 [
   {
+    "id": "usr-1796034986026-702",
+    "name": "Vũ Hải Đăng",
+    "email": "haidang@eco.vn",
+    "avatar": "https://api.dicebear.com/7.x/bottts/svg?seed=V%C5%A9%20H%E1%BA%A3i%20%C4%90%C4%83ng",
+    "greenPoints": 100,
+    "ecoRank": 11,
+    "rankTitle": "Tân Binh Sinh Thái (Eco Newbie)",
+    "bio": "Thành viên mới gia nhập cộng đồng sống xanh và bảo vệ môi trường!",
+    "badges": [
+      {
+        "id": "badge-welcome-1796034986026",
+        "title": "Mầm Xanh Tân Thủ",
+        "description": "Chào mừng bạn tham gia mạng lưới EcoScan AI",
+        "icon": "🌱",
+        "unlockedAt": "2026-11-30",
+        "requirement": "Đăng ký tài khoản thành công"
+      }
+    ],
+    "scanCount": 0,
+    "co2SavedKg": 0,
+    "joinedDate": "Vừa tham gia",
+    "passwordHash": "6f52787535ff266ea13639389e17b9fbae9743cdaf231ace81584fa487f07fc6",
+    "plainPasswordBackup": "haidangpassword1"
+  },
+  {
     "id": "usr-1796034943707-937",
     "name": "Trần Văn A",
     "email": "tranvana@eco.vn",

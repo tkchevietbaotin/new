@@ -53,6 +53,94 @@ const DATASET_COUNTS: Record<string, { count: number; nameVi: string; sampleImag
   },
 };
 
+const PALETTE = ['#10b981', '#3b82f6', '#f59e0b', '#8b5cf6', '#ef4444', '#06b6d4', '#ec4899'];
+
+function enrichMultiObjectResult(parsed: any) {
+  // If the model returned single object without detectedObjects array, convert it
+  let objects = Array.isArray(parsed.detectedObjects) ? parsed.detectedObjects : [];
+  if (objects.length === 0) {
+    objects = [
+      {
+        id: 'obj-1',
+        itemName: parsed.itemName || 'Vật phẩm rác thải',
+        wasteName: parsed.wasteName || parsed.itemName || 'Rác sinh hoạt',
+        datasetCategory: parsed.datasetCategory || parsed.category || 'plastic',
+        category: parsed.category || 'plastic',
+        categoryNameVi: parsed.categoryNameVi || 'Đồ Nhựa Các Loại',
+        wasteClassification: parsed.wasteClassification || 'Chất thải tái chế được',
+        wasteBinColor: parsed.wasteBinColor || 'Thùng màu Vàng / Trắng',
+        materialType: parsed.materialType || 'Chất liệu tổng hợp',
+        canRecycle: parsed.canRecycle ?? true,
+        recyclability: parsed.recyclability || 'high',
+        recyclabilityStatus: parsed.recyclabilityStatus || 'Có thể tái chế',
+        recyclingProducts: parsed.recyclingProducts || ['Hạt nhựa tái sinh', 'Vật liệu công nghiệp tuần hoàn'],
+        actionGuide: parsed.actionGuide || parsed.disposalGuide || ['Làm sạch và phân loại đúng quy định'],
+        ecoScore: parsed.ecoScore ?? 75,
+        co2SavedKg: parsed.co2SavedKg ?? 0.25,
+        decompositionTime: parsed.decompositionTime || '450 năm',
+        confidence: parsed.confidence || 0.96,
+        box: [18, 22, 54, 60],
+        color: PALETTE[0],
+      },
+    ];
+  }
+
+  // Enrich each detected object with datasetMatch & styling
+  const enrichedObjects = objects.map((obj: any, idx: number) => {
+    const catKey = obj.datasetCategory || obj.category || 'plastic';
+    const meta = DATASET_COUNTS[catKey] || DATASET_COUNTS.plastic;
+    const color = obj.color || PALETTE[idx % PALETTE.length];
+
+    const match = {
+      categoryKey: catKey,
+      categoryNameVi: meta.nameVi,
+      totalDatasetSamples: meta.count,
+      matchScore: obj.confidence || 0.95,
+      sampleImages: meta.sampleImages.map((file) => ({
+        fileName: file,
+        imageUrl: `/api/dataset/image?category=${catKey}&file=${file}&size=256`,
+      })),
+    };
+
+    return {
+      ...obj,
+      id: obj.id || `obj-${idx + 1}`,
+      datasetCategory: catKey,
+      color,
+      datasetMatch: match,
+    };
+  });
+
+  const primary = enrichedObjects[0];
+  const totalCo2 = enrichedObjects.reduce((acc: number, cur: any) => acc + (cur.co2SavedKg || 0), 0);
+  const avgEcoScore = Math.round(
+    enrichedObjects.reduce((acc: number, cur: any) => acc + (cur.ecoScore || 0), 0) / enrichedObjects.length
+  );
+
+  const boundingBoxes = enrichedObjects.map((obj: any) => ({
+    label: (obj.itemName || '').split('/')[0].split('(')[0].trim(),
+    confidence: obj.confidence || 0.95,
+    box: obj.box || [15, 20, 50, 60],
+    color: obj.color,
+  }));
+
+  const compositeItemName =
+    enrichedObjects.length > 1
+      ? `Phát hiện ${enrichedObjects.length} vật thể: ${enrichedObjects.map((o: any) => o.itemName.split('/')[0].split('(')[0].trim()).join(' + ')}`
+      : primary.itemName;
+
+  return {
+    ...primary,
+    itemName: compositeItemName,
+    detectedObjects: enrichedObjects,
+    totalObjectsDetected: enrichedObjects.length,
+    boundingBoxes,
+    ecoScore: avgEcoScore,
+    co2SavedKg: parseFloat(totalCo2.toFixed(2)),
+    datasetMatch: primary.datasetMatch,
+  };
+}
+
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
@@ -75,7 +163,7 @@ export async function POST(req: NextRequest) {
     const mimeType = mimeMatch ? mimeMatch[1] : 'image/jpeg';
 
     const promptText = `
-You are an expert Environmental & Circular Economy AI, specialized in Vietnam waste sorting regulations and grounded in the 10-Class Waste Classification Dataset from the archive (12,259 images):
+You are an expert Environmental & Circular Economy Computer Vision AI, specialized in Vietnam waste sorting regulations and grounded in the 10-Class Waste Classification Dataset from the archive (12,259 images):
 1. battery (756 samples): Pin tiểu, pin sạc, ắc quy, pin lithium, rác điện tử nguy hại
 2. biological (699 samples): Rác hữu cơ, vỏ chuối/trái cây, rau củ quả, thức ăn thừa, bã cà phê
 3. cardboard (1,411 samples): Thùng bìa carton sóng, hộp carton đóng gói, bìa cứng
@@ -87,35 +175,45 @@ You are an expert Environmental & Circular Economy AI, specialized in Vietnam wa
 9. shoes (1,449 samples): Giày thể thao cũ, dép xốp EVA, đế cao su, giày da
 10. trash (453 samples): Rác vô cơ hỗn hợp không tái chế được, màng nhôm composite
 
-Analyze the provided image and classify it into one of these exact 10 categories.
-You MUST provide the 5 CORE WASTE INSIGHTS required by the user:
-1. Đó là rác thải gì (itemName, wasteName)
-2. Chất thải loại gì (wasteClassification: Rác tái chế được / Rác hữu cơ / Rác nguy hại sinh hoạt / Rác vô cơ còn lại)
-3. Cần làm gì với nó (actionGuide: Mảng các bước hành động cụ thể rõ ràng: Bước 1, Bước 2, Bước 3, Bước 4...)
-4. Có thể tái chế được không (canRecycle: true/false, recyclabilityStatus: mô tả trạng thái, tỷ lệ %)
-5. Tái chế được những gì? (recyclingProducts: Mảng danh sách các sản phẩm thành phẩm, nguyên liệu tái sinh có thể sản xuất từ loại rác này)
+CORE CAPABILITY REQUIREMENT:
+Detect and localize ALL distinct waste/recyclable items in the provided image (support MULTIPLE OBJECTS if multiple items exist, e.g. a plastic bottle and a soda can, or single object if only one item is present).
+
+For each detected object, you MUST specify:
+- Bounding box coordinates [top, left, width, height] in percentages (0 to 100).
+- The 5 CORE WASTE INSIGHTS:
+  1. Đó là rác thải gì (itemName, wasteName)
+  2. Chất thải loại gì (wasteClassification: Rác tái chế được / Hữu cơ / Nguy hại / Vô cơ còn lại & wasteBinColor)
+  3. Cần làm gì với nó (actionGuide: Mảng các bước xử lý, làm sạch)
+  4. Có thể tái chế được không (canRecycle: true/false, recyclabilityStatus: mô tả trạng thái, tỷ lệ %)
+  5. Tái chế được những gì? (recyclingProducts: Mảng danh sách các sản phẩm thành phẩm, nguyên liệu tái sinh có thể sản xuất từ loại rác này)
 
 Return ONLY valid JSON matching this schema:
 {
-  "itemName": "Tên chi tiết tiếng Việt của món đồ (VD: Chai nhựa Lavie PET #1 / Vỏ lon bia nhôm)",
-  "wasteName": "Tên nhóm rác thải cụ thể",
-  "datasetCategory": "battery" | "biological" | "cardboard" | "clothes" | "glass" | "metal" | "paper" | "plastic" | "shoes" | "trash",
-  "category": "plastic" | "paper" | "metal" | "glass" | "organic" | "electronic" | "hazardous" | "cardboard" | "clothes" | "shoes" | "trash" | "other",
-  "categoryNameVi": "Tên danh mục tiếng Việt",
-  "wasteClassification": "Chất thải có thể tái chế (hoặc Hữu cơ / Nguy hại / Vô cơ còn lại)",
-  "wasteBinColor": "Màu thùng rác chuẩn (Thùng Vàng - Tái chế / Xanh lá - Hữu cơ / Đỏ - Nguy hại / Xám - Rác còn lại)",
-  "materialType": "Chất liệu cụ thể",
-  "canRecycle": true or false,
-  "recyclabilityStatus": "Tuyên bố khả năng tái chế kèm tỷ lệ % và điều kiện",
-  "recyclingProducts": ["Sản phẩm tái chế 1...", "Sản phẩm tái chế 2...", "Sản phẩm 3..."],
-  "actionGuide": ["Bước 1...", "Bước 2...", "Bước 3...", "Bước 4..."],
-  "recyclability": "high" | "medium" | "low" | "non-recyclable",
-  "ecoScore": integer between 0 and 100,
-  "co2SavedKg": float number (kg CO2 saved),
-  "decompositionTime": "Thời gian phân hủy tự nhiên",
-  "disposalGuide": ["Bước 1...", "Bước 2...", "Bước 3..."],
-  "upcyclingTips": ["Ý tưởng tái chế/tái sử dụng 1...", "Ý tưởng 2..."],
-  "confidence": float between 0.88 and 0.99
+  "totalObjects": 1 or 2 or 3 or 4,
+  "detectedObjects": [
+    {
+      "id": "obj-1",
+      "itemName": "Tên chi tiết tiếng Việt (VD: Chai nhựa Lavie PET #1)",
+      "wasteName": "Tên nhóm rác thải cụ thể",
+      "datasetCategory": "battery" | "biological" | "cardboard" | "clothes" | "glass" | "metal" | "paper" | "plastic" | "shoes" | "trash",
+      "category": "plastic" | "paper" | "metal" | "glass" | "organic" | "electronic" | "hazardous" | "cardboard" | "clothes" | "shoes" | "trash" | "other",
+      "categoryNameVi": "Tên danh mục tiếng Việt",
+      "wasteClassification": "Chất thải có thể tái chế (hoặc Hữu cơ / Nguy hại / Vô cơ còn lại)",
+      "wasteBinColor": "Màu thùng rác chuẩn (Thùng Vàng / Xanh lá / Đỏ / Xám)",
+      "materialType": "Chất liệu cụ thể",
+      "canRecycle": true,
+      "recyclability": "high" | "medium" | "low" | "non-recyclable",
+      "recyclabilityStatus": "Tuyên bố khả năng tái chế kèm tỷ lệ % và điều kiện",
+      "recyclingProducts": ["Sản phẩm tái chế 1...", "Sản phẩm tái chế 2..."],
+      "actionGuide": ["Bước 1...", "Bước 2...", "Bước 3..."],
+      "ecoScore": 85,
+      "co2SavedKg": 0.25,
+      "decompositionTime": "Thời gian phân hủy tự nhiên",
+      "confidence": 0.96,
+      "box": [top_percent, left_percent, width_percent, height_percent],
+      "color": "#10b981"
+    }
+  ]
 }
 Ensure all descriptions are in Vietnamese, accurate, informative, and encouraging. Return ONLY raw JSON, no markdown backticks.
 `;
@@ -147,7 +245,7 @@ Ensure all descriptions are in Vietnamese, accurate, informative, and encouragin
             ],
             response_format: { type: 'json_object' },
             temperature: 0.2,
-            max_tokens: 1000,
+            max_tokens: 1500,
           }),
         });
 
@@ -155,21 +253,8 @@ Ensure all descriptions are in Vietnamese, accurate, informative, and encouragin
           const openaiData = await openaiRes.json();
           const content = openaiData.choices?.[0]?.message?.content || '{}';
           const parsed = JSON.parse(content);
-          const catKey = parsed.datasetCategory || parsed.category || 'plastic';
-          const meta = DATASET_COUNTS[catKey] || DATASET_COUNTS.plastic;
-
-          parsed.datasetMatch = {
-            categoryKey: catKey,
-            categoryNameVi: meta.nameVi,
-            totalDatasetSamples: meta.count,
-            matchScore: parsed.confidence || 0.97,
-            sampleImages: meta.sampleImages.map((file) => ({
-              fileName: file,
-              imageUrl: `/api/dataset/image?category=${catKey}&file=${file}&size=256`,
-            })),
-          };
-
-          return NextResponse.json(parsed);
+          const enriched = enrichMultiObjectResult(parsed);
+          return NextResponse.json(enriched);
         }
       } catch (err) {
         console.warn('OpenAI Vision attempt failed, continuing:', err);
@@ -210,23 +295,10 @@ Ensure all descriptions are in Vietnamese, accurate, informative, and encouragin
 
         try {
           const parsed = JSON.parse(candidateText.replace(/```json|```/g, '').trim());
-          const catKey = parsed.datasetCategory || parsed.category || 'plastic';
-          const meta = DATASET_COUNTS[catKey] || DATASET_COUNTS.plastic;
-
-          parsed.datasetMatch = {
-            categoryKey: catKey,
-            categoryNameVi: meta.nameVi,
-            totalDatasetSamples: meta.count,
-            matchScore: parsed.confidence || 0.96,
-            sampleImages: meta.sampleImages.map((file) => ({
-              fileName: file,
-              imageUrl: `/api/dataset/image?category=${catKey}&file=${file}&size=256`,
-            })),
-          };
-
-          return NextResponse.json(parsed);
-        } catch {
-          // parse failed
+          const enriched = enrichMultiObjectResult(parsed);
+          return NextResponse.json(enriched);
+        } catch (parseErr) {
+          console.warn('Gemini JSON parse warning:', parseErr);
         }
       }
     }

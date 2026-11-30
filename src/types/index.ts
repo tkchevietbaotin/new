@@ -63,6 +63,30 @@ export interface DatasetReferenceMatch {
   }>;
 }
 
+export interface DetectedWasteItem {
+  id: string;
+  itemName: string; // 1. Đó là rác thải gì
+  wasteName: string;
+  datasetCategory: string; // 10 dataset classes
+  category: WasteCategory;
+  categoryNameVi: string;
+  wasteClassification: string; // 2. Chất thải loại gì
+  wasteBinColor: string;
+  materialType: string;
+  canRecycle: boolean; // 4. Có thể tái chế được không
+  recyclability: RecyclabilityLevel;
+  recyclabilityStatus: string;
+  recyclingProducts: string[]; // 5. Tái chế được những gì?
+  actionGuide: string[]; // 3. Cần làm gì với nó
+  ecoScore: number;
+  co2SavedKg: number;
+  decompositionTime: string;
+  confidence: number;
+  box: [number, number, number, number]; // [top, left, width, height] in percentages
+  color: string;
+  datasetMatch?: DatasetReferenceMatch;
+}
+
 export interface ScanResult {
   id: string;
   itemName: string; // 1. Đó là rác thải gì
@@ -89,6 +113,8 @@ export interface ScanResult {
   boundingBoxes?: BoundingBox[];
   materialBreakdowns?: MaterialBreakdown[];
   datasetMatch?: DatasetReferenceMatch;
+  detectedObjects?: DetectedWasteItem[]; // Hỗ trợ quét nhiều vật thể
+  totalObjectsDetected?: number;
 }
 
 export interface Comment {

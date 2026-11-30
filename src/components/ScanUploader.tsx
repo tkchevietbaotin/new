@@ -59,6 +59,12 @@ const PRESET_SAMPLES = [
     url: 'https://images.unsplash.com/photo-1619642751034-765dfdf7c58e?auto=format&fit=crop&w=500&q=80',
     fileName: 'pin_tieu_aa_cu.jpg',
   },
+  {
+    name: 'Đa vật thể (Chai + Lon)',
+    category: '✨ Đa vật thể',
+    url: 'https://images.unsplash.com/photo-1605600659873-d808a13e4d2a?auto=format&fit=crop&w=500&q=80',
+    fileName: 'multi_rac_chai_nhua_va_lon_nhom.jpg',
+  },
 ];
 
 export default function ScanUploader({
@@ -585,7 +591,7 @@ export default function ScanUploader({
                 Kéo thả ảnh hoặc Tải ảnh vật phẩm lên đây
               </h3>
               <p className="text-xs sm:text-sm text-slate-500 max-w-md mx-auto">
-                Hỗ trợ ảnh chụp chai nhựa, đồ hộp, bao bì thực phẩm, giấy báo, linh kiện điện tử...
+                Hỗ trợ ảnh chụp 1 hoặc <strong>NHIỀU VẬT THỂ</strong> đồng thời (chai nhựa, lon nhôm, bìa carton, rác hữu cơ, pin cũ...)
               </p>
             </div>
 
@@ -677,7 +683,7 @@ export default function ScanUploader({
             <span className="text-[11px] text-slate-400">Không cần chuẩn bị ảnh</span>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
             {PRESET_SAMPLES.map((item, idx) => (
               <button
                 key={idx}
