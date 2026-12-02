@@ -7,6 +7,8 @@ export interface AIAnalysisRequest {
   apiKey?: string;
   openaiApiKey?: string;
   categoryHint?: string;
+  model?: string;
+  preferProvider?: 'gemini' | 'chatgpt';
 }
 
 export interface WasteCategoryCatalogItem {
@@ -441,61 +443,70 @@ export const DATASET_CATALOG_META: Record<string, WasteCategoryCatalogItem> = {
 };
 
 export async function analyzeImage(request: AIAnalysisRequest): Promise<ScanResult> {
-  const { imageBase64, fileName, apiKey, openaiApiKey, categoryHint } = request;
+  const { imageBase64, fileName, apiKey, openaiApiKey, categoryHint, model, preferProvider } = request;
 
-  // 1. Try calling the Next.js API route first (which connects to ChatGPT Vision / Gemini Vision)
-  try {
-    const res = await fetch('/api/scan', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(apiKey ? { 'x-gemini-key': apiKey } : {}),
-        ...(openaiApiKey ? { 'x-openai-key': openaiApiKey } : {}),
-      },
-      body: JSON.stringify({
-        image: imageBase64,
-        fileName,
-        openaiApiKey,
-        geminiApiKey: apiKey,
-        categoryHint,
-      }),
-    });
+  // 1. Try calling the Next.js API route first (which connects to Gemini Vision / ChatGPT Vision)
+  const res = await fetch('/api/scan', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(apiKey ? { 'x-gemini-key': apiKey } : {}),
+      ...(openaiApiKey ? { 'x-openai-key': openaiApiKey } : {}),
+    },
+    body: JSON.stringify({
+      image: imageBase64,
+      fileName,
+      openaiApiKey,
+      geminiApiKey: apiKey,
+      categoryHint,
+      model,
+      preferProvider,
+    }),
+  }).catch((err) => {
+    console.warn('API /api/scan network issue:', err);
+    return null;
+  });
 
-    if (res.ok) {
-      const data = await res.json();
-      if (data && data.itemName && !data.fallback) {
-        return {
-          id: `scan-${Date.now()}`,
-          itemName: data.itemName,
-          wasteName: data.wasteName || data.itemName,
-          category: data.category || 'other',
-          categoryNameVi: data.categoryNameVi || 'Vật phẩm hỗn hợp',
-          wasteClassification: data.wasteClassification || 'Chất thải rắn sinh hoạt',
-          wasteBinColor: data.wasteBinColor || 'Thùng rác tái chế',
-          materialType: data.materialType || 'Chất liệu tổng hợp',
-          recyclability: data.recyclability || 'medium',
-          canRecycle: data.canRecycle ?? (data.recyclability === 'high' || data.recyclability === 'medium'),
-          recyclabilityStatus: data.recyclabilityStatus || (data.recyclability === 'high' ? 'Có thể tái chế' : 'Tái chế có điều kiện'),
-          actionGuide: data.actionGuide || data.disposalGuide || ['Phân loại đúng theo quy định địa phương'],
-          recyclingProducts: data.recyclingProducts || ['Hạt vật liệu tái sinh', 'Nguyên liệu cho công nghiệp tuần hoàn'],
-          ecoScore: data.ecoScore ?? 65,
-          co2SavedKg: data.co2SavedKg ?? 0.12,
-          decompositionTime: data.decompositionTime || 'Khoảng vài năm',
-          disposalGuide: data.disposalGuide || data.actionGuide || ['Phân loại đúng theo quy định địa phương'],
-          upcyclingTips: data.upcyclingTips || ['Tái sử dụng nếu còn nguyên vẹn'],
-          confidence: data.confidence || 0.95,
-          imageUrl: imageBase64,
-          timestamp: 'Vừa xong',
-          boundingBoxes: data.boundingBoxes,
-          materialBreakdowns: data.materialBreakdowns,
-          datasetMatch: data.datasetMatch,
-          detectedObjects: data.detectedObjects,
-          totalObjectsDetected: data.totalObjectsDetected || (data.detectedObjects ? data.detectedObjects.length : 1),
-        };
-      }
+  if (res) {
+    const data = await res.json().catch(() => null);
+    if (!res.ok || (data && data.fallback === false && data.error)) {
+      throw new Error(
+        data?.error || `Lỗi kết nối AI Vision (HTTP ${res.status}). Vui lòng kiểm tra lại Gemini API Key.`
+      );
     }
-  } catch (err) {
-    console.warn('API /api/scan call bypassed or network issue, using Dataset Vision Engine:', err);
+
+    if (res.ok && data && data.itemName && !data.fallback) {
+      return {
+        id: `scan-${Date.now()}`,
+        itemName: data.itemName,
+        wasteName: data.wasteName || data.itemName,
+        category: data.category || 'other',
+        categoryNameVi: data.categoryNameVi || 'Vật phẩm hỗn hợp',
+        wasteClassification: data.wasteClassification || 'Chất thải rắn sinh hoạt',
+        wasteBinColor: data.wasteBinColor || 'Thùng rác tái chế',
+        materialType: data.materialType || 'Chất liệu tổng hợp',
+        recyclability: data.recyclability || 'medium',
+        canRecycle: data.canRecycle ?? (data.recyclability === 'high' || data.recyclability === 'medium'),
+        recyclabilityStatus: data.recyclabilityStatus || (data.recyclability === 'high' ? 'Có thể tái chế' : 'Tái chế có điều kiện'),
+        actionGuide: data.actionGuide || data.disposalGuide || ['Phân loại đúng theo quy định địa phương'],
+        recyclingProducts: data.recyclingProducts || ['Hạt vật liệu tái sinh', 'Nguyên liệu cho công nghiệp tuần hoàn'],
+        ecoScore: data.ecoScore ?? 65,
+        co2SavedKg: data.co2SavedKg ?? 0.12,
+        decompositionTime: data.decompositionTime || 'Khoảng vài năm',
+        disposalGuide: data.disposalGuide || data.actionGuide || ['Phân loại đúng theo quy định địa phương'],
+        upcyclingTips: data.upcyclingTips || ['Tái sử dụng nếu còn nguyên vẹn'],
+        confidence: data.confidence || 0.95,
+        imageUrl: imageBase64,
+        timestamp: 'Vừa xong',
+        boundingBoxes: data.boundingBoxes,
+        materialBreakdowns: data.materialBreakdowns,
+        datasetMatch: data.datasetMatch,
+        detectedObjects: data.detectedObjects,
+        totalObjectsDetected: data.totalObjectsDetected || (data.detectedObjects ? data.detectedObjects.length : 1),
+        scanEngine: data.scanEngine || 'gemini',
+        scanModel: data.scanModel,
+      };
+    }
   }
 
   // 2. Link directly with the 12,259 dataset archive via Computer Vision Feature Matcher
@@ -621,5 +632,6 @@ export async function analyzeImage(request: AIAnalysisRequest): Promise<ScanResu
       },
     ],
     datasetMatch: matchResult.datasetMatch,
+    scanEngine: 'dataset',
   };
 }

@@ -197,13 +197,26 @@ export default function ScanResultCard({
 
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 relative z-10">
           <div className="space-y-1.5">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-emerald-100 text-xs font-bold">
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>
-                {detectedList.length > 1
-                  ? `Đã nhận diện ${detectedList.length} vật thể đồng thời (Độ chính xác: ${Math.round(activeItem.confidence * 100)}%)`
-                  : `Nhận diện AI hoàn tất (Độ chính xác: ${Math.round(result.confidence * 100)}%)`}
-              </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-emerald-100 text-xs font-bold">
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>
+                  {detectedList.length > 1
+                    ? `Đã nhận diện ${detectedList.length} vật thể đồng thời (Độ chính xác: ${Math.round(activeItem.confidence * 100)}%)`
+                    : `Nhận diện AI hoàn tất (Độ chính xác: ${Math.round(result.confidence * 100)}%)`}
+                </span>
+              </div>
+              {result.scanEngine === 'gemini' && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-400 text-emerald-950 text-[11px] font-black shadow-xs">
+                  <span>✨ Google Gemini Vision</span>
+                  {result.scanModel && <span className="opacity-75">({result.scanModel})</span>}
+                </span>
+              )}
+              {result.scanEngine === 'chatgpt' && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-teal-300 text-teal-950 text-[11px] font-black shadow-xs">
+                  <span>🤖 ChatGPT Vision</span>
+                </span>
+              )}
             </div>
             <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
               {detectedList.length > 1 ? result.itemName : activeItem.itemName}
@@ -519,8 +532,8 @@ export default function ScanResultCard({
           </div>
         </div>
 
-        {/* Dataset Archive Ground Truth Reference */}
-        {activeDatasetMatch && (
+        {/* Dataset Archive Ground Truth Reference (Only when using local dataset fallback) */}
+        {activeDatasetMatch && result.scanEngine === 'dataset' && (
           <div className="p-5 rounded-3xl bg-indigo-50/70 border border-indigo-200/90 space-y-3 shadow-xs">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>

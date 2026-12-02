@@ -55,15 +55,49 @@ const DATASET_COUNTS: Record<string, { count: number; nameVi: string; sampleImag
 
 const PALETTE = ['#10b981', '#3b82f6', '#f59e0b', '#8b5cf6', '#ef4444', '#06b6d4', '#ec4899'];
 
-function enrichMultiObjectResult(parsed: any) {
-  // If the model returned single object without detectedObjects array, convert it
+async function resolveImageToBase64(
+  image: string,
+  req: NextRequest
+): Promise<{ base64: string; mimeType: string; dataUrl: string } | null> {
+  if (!image) return null;
+
+  if (image.startsWith('data:')) {
+    const cleanBase64 = image.includes(',') ? image.split(',')[1] : image;
+    const mimeMatch = image.match(/^data:([a-zA-Z0-9]+\/[a-zA-Z0-9-.+]+);base64,/);
+    const mimeType = mimeMatch ? mimeMatch[1] : 'image/jpeg';
+    return { base64: cleanBase64, mimeType, dataUrl: image };
+  }
+
+  // If image is an http/https URL or relative URL, fetch bytes and convert to base64
+  try {
+    const targetUrl = image.startsWith('/') ? new URL(image, req.url).toString() : image;
+    if (targetUrl.startsWith('http://') || targetUrl.startsWith('https://')) {
+      const imgRes = await fetch(targetUrl);
+      if (!imgRes.ok) return null;
+      const contentType = imgRes.headers.get('content-type') || 'image/jpeg';
+      const arrayBuf = await imgRes.arrayBuffer();
+      const base64 = Buffer.from(arrayBuf).toString('base64');
+      return {
+        base64,
+        mimeType: contentType.split(';')[0],
+        dataUrl: `data:${contentType.split(';')[0]};base64,${base64}`,
+      };
+    }
+  } catch (err) {
+    console.warn('Could not fetch image URL to base64:', err);
+  }
+
+  return null;
+}
+
+function enrichMultiObjectResult(parsed: any, scanEngine: 'gemini' | 'chatgpt', scanModel: string) {
   let objects = Array.isArray(parsed.detectedObjects) ? parsed.detectedObjects : [];
   if (objects.length === 0) {
     objects = [
       {
         id: 'obj-1',
-        itemName: parsed.itemName || 'Vật phẩm rác thải',
-        wasteName: parsed.wasteName || parsed.itemName || 'Rác sinh hoạt',
+        itemName: parsed.itemName || 'Vật phẩm đã nhận diện',
+        wasteName: parsed.wasteName || parsed.itemName || 'Vật phẩm rác thải',
         datasetCategory: parsed.datasetCategory || parsed.category || 'plastic',
         category: parsed.category || 'plastic',
         categoryNameVi: parsed.categoryNameVi || 'Đồ Nhựa Các Loại',
@@ -73,11 +107,11 @@ function enrichMultiObjectResult(parsed: any) {
         canRecycle: parsed.canRecycle ?? true,
         recyclability: parsed.recyclability || 'high',
         recyclabilityStatus: parsed.recyclabilityStatus || 'Có thể tái chế',
-        recyclingProducts: parsed.recyclingProducts || ['Hạt nhựa tái sinh', 'Vật liệu công nghiệp tuần hoàn'],
+        recyclingProducts: parsed.recyclingProducts || ['Hạt vật liệu tái sinh', 'Nguyên liệu công nghiệp tuần hoàn'],
         actionGuide: parsed.actionGuide || parsed.disposalGuide || ['Làm sạch và phân loại đúng quy định'],
         ecoScore: parsed.ecoScore ?? 75,
         co2SavedKg: parsed.co2SavedKg ?? 0.25,
-        decompositionTime: parsed.decompositionTime || '450 năm',
+        decompositionTime: parsed.decompositionTime || 'Nhiều năm',
         confidence: parsed.confidence || 0.96,
         box: [18, 22, 54, 60],
         color: PALETTE[0],
@@ -85,29 +119,30 @@ function enrichMultiObjectResult(parsed: any) {
     ];
   }
 
-  // Enrich each detected object with datasetMatch & styling
   const enrichedObjects = objects.map((obj: any, idx: number) => {
     const catKey = obj.datasetCategory || obj.category || 'plastic';
-    const meta = DATASET_COUNTS[catKey] || DATASET_COUNTS.plastic;
+    const meta = DATASET_COUNTS[catKey];
     const color = obj.color || PALETTE[idx % PALETTE.length];
 
-    const match = {
-      categoryKey: catKey,
-      categoryNameVi: meta.nameVi,
-      totalDatasetSamples: meta.count,
-      matchScore: obj.confidence || 0.95,
-      sampleImages: meta.sampleImages.map((file) => ({
-        fileName: file,
-        imageUrl: `/api/dataset/image?category=${catKey}&file=${file}&size=256`,
-      })),
-    };
+    const match = meta
+      ? {
+          categoryKey: catKey,
+          categoryNameVi: meta.nameVi,
+          totalDatasetSamples: meta.count,
+          matchScore: obj.confidence || 0.96,
+          sampleImages: meta.sampleImages.map((file) => ({
+            fileName: file,
+            imageUrl: `/api/dataset/image?category=${catKey}&file=${file}&size=256`,
+          })),
+        }
+      : undefined;
 
     return {
       ...obj,
       id: obj.id || `obj-${idx + 1}`,
       datasetCategory: catKey,
       color,
-      datasetMatch: match,
+      ...(match ? { datasetMatch: match } : {}),
     };
   });
 
@@ -119,14 +154,16 @@ function enrichMultiObjectResult(parsed: any) {
 
   const boundingBoxes = enrichedObjects.map((obj: any) => ({
     label: (obj.itemName || '').split('/')[0].split('(')[0].trim(),
-    confidence: obj.confidence || 0.95,
+    confidence: obj.confidence || 0.96,
     box: obj.box || [15, 20, 50, 60],
     color: obj.color,
   }));
 
   const compositeItemName =
     enrichedObjects.length > 1
-      ? `Phát hiện ${enrichedObjects.length} vật thể: ${enrichedObjects.map((o: any) => o.itemName.split('/')[0].split('(')[0].trim()).join(' + ')}`
+      ? `Phát hiện ${enrichedObjects.length} vật thể: ${enrichedObjects
+          .map((o: any) => o.itemName.split('/')[0].split('(')[0].trim())
+          .join(' + ')}`
       : primary.itemName;
 
   return {
@@ -137,70 +174,80 @@ function enrichMultiObjectResult(parsed: any) {
     boundingBoxes,
     ecoScore: avgEcoScore,
     co2SavedKg: parseFloat(totalCo2.toFixed(2)),
+    upcyclingTips: parsed.upcyclingTips || primary.upcyclingTips || [],
+    materialBreakdowns: parsed.materialBreakdowns || undefined,
     datasetMatch: primary.datasetMatch,
+    scanEngine,
+    scanModel,
   };
 }
 
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { image, fileName, openaiApiKey, geminiApiKey } = body;
+    const { image, openaiApiKey, geminiApiKey, model, preferProvider } = body;
 
-    const openAiKey =
+    const openAiKey = (
       req.headers.get('x-openai-key') ||
       openaiApiKey ||
       process.env.OPENAI_API_KEY ||
-      process.env.NEXT_PUBLIC_OPENAI_API_KEY;
+      process.env.NEXT_PUBLIC_OPENAI_API_KEY ||
+      ''
+    ).trim();
 
-    const apiKey =
+    const apiKey = (
       req.headers.get('x-gemini-key') ||
       geminiApiKey ||
       process.env.GEMINI_API_KEY ||
-      process.env.NEXT_PUBLIC_GEMINI_API_KEY;
+      process.env.NEXT_PUBLIC_GEMINI_API_KEY ||
+      ''
+    ).trim();
 
-    const cleanBase64 = image.includes(',') ? image.split(',')[1] : image;
-    const mimeMatch = image.match(/^data:([a-zA-Z0-9]+\/[a-zA-Z0-9-.+]+);base64,/);
-    const mimeType = mimeMatch ? mimeMatch[1] : 'image/jpeg';
+    const resolvedImage = await resolveImageToBase64(image, req);
+    if (!resolvedImage || !resolvedImage.base64) {
+      return NextResponse.json(
+        {
+          fallback: false,
+          error: 'Không thể đọc dữ liệu hình ảnh. Vui lòng thử chụp hoặc tải lại ảnh khác.',
+        },
+        { status: 400 }
+      );
+    }
+
+    const { base64: cleanBase64, mimeType, dataUrl } = resolvedImage;
 
     const promptText = `
-You are an expert Environmental & Circular Economy Computer Vision AI, specialized in Vietnam waste sorting regulations and grounded in the 10-Class Waste Classification Dataset from the archive (12,259 images):
-1. battery (756 samples): Pin tiểu, pin sạc, ắc quy, pin lithium, rác điện tử nguy hại
-2. biological (699 samples): Rác hữu cơ, vỏ chuối/trái cây, rau củ quả, thức ăn thừa, bã cà phê
-3. cardboard (1,411 samples): Thùng bìa carton sóng, hộp carton đóng gói, bìa cứng
-4. clothes (1,892 samples): Quần áo cũ, áo thun, quần jeans, vải sợi cotton, sợi tổng hợp
-5. glass (1,736 samples): Chai lọ thủy tinh thực phẩm, hũ gia vị, chai rượu, cốc thủy tinh
-6. metal (930 samples): Lon nước ngọt nhôm, đồ hộp thiếc, phế liệu kim loại
-7. paper (1,336 samples): Giấy in văn phòng, báo cũ, sách vở, tài liệu
-8. plastic (1,597 samples): Chai nhựa PET #1, can nhựa HDPE #2, hộp nhựa PP #5, túi nilông
-9. shoes (1,449 samples): Giày thể thao cũ, dép xốp EVA, đế cao su, giày da
-10. trash (453 samples): Rác vô cơ hỗn hợp không tái chế được, màng nhôm composite
+You are an expert Environmental & Computer Vision AI specialized in Vietnam waste sorting regulations and circular economy.
+Analyze the ACTUAL image directly using your visual intelligence. Do NOT guess blindly — identify the exact real-world object(s) visible in the image (whether 1 item or multiple items).
 
 CORE CAPABILITY REQUIREMENT:
-Detect and localize ALL distinct waste/recyclable items in the provided image (support MULTIPLE OBJECTS if multiple items exist, e.g. a plastic bottle and a soda can, or single object if only one item is present).
+Detect and localize ALL distinct waste/recyclable/household items visible in the image (support MULTIPLE OBJECTS if multiple items exist, or 1 object if only one item is present).
 
-For each detected object, you MUST specify:
-- Bounding box coordinates [top, left, width, height] in percentages (0 to 100).
+For each detected object, provide:
+- Accurate bounding box coordinates [top, left, width, height] in percentages (0 to 100).
+- Specific Vietnamese name of the exact item seen in the image (e.g., "Chai nước suối nhựa PET trong suốt", "Vỏ lon nước ngọt nhôm", "Pin tiểu AA", "Hộp cơm xốp", "Vỏ chuối / rác hữu cơ", "Điện thoại cũ hỏng", etc.).
 - The 5 CORE WASTE INSIGHTS:
-  1. Đó là rác thải gì (itemName, wasteName)
-  2. Chất thải loại gì (wasteClassification: Rác tái chế được / Hữu cơ / Nguy hại / Vô cơ còn lại & wasteBinColor)
-  3. Cần làm gì với nó (actionGuide: Mảng các bước xử lý, làm sạch)
+  1. Đó là rác thải gì (itemName, wasteName, materialType)
+  2. Chất thải loại gì (wasteClassification: Rác tái chế được / Rác hữu cơ dễ phân hủy / Rác nguy hại sinh hoạt / Rác vô cơ còn lại & wasteBinColor)
+  3. Cần làm gì với nó (actionGuide: Mảng các bước hành động cụ thể Bước 1, Bước 2, Bước 3...)
   4. Có thể tái chế được không (canRecycle: true/false, recyclabilityStatus: mô tả trạng thái, tỷ lệ %)
-  5. Tái chế được những gì? (recyclingProducts: Mảng danh sách các sản phẩm thành phẩm, nguyên liệu tái sinh có thể sản xuất từ loại rác này)
+  5. Tái chế được những gì? (recyclingProducts: Mảng danh sách các sản phẩm thành phẩm, nguyên liệu tái sinh có thể sản xuất từ vật này)
 
 Return ONLY valid JSON matching this schema:
 {
-  "totalObjects": 1 or 2 or 3 or 4,
+  "totalObjects": 1,
+  "upcyclingTips": ["Gợi ý tái sử dụng sáng tạo 1...", "Gợi ý 2..."],
   "detectedObjects": [
     {
       "id": "obj-1",
-      "itemName": "Tên chi tiết tiếng Việt (VD: Chai nhựa Lavie PET #1)",
+      "itemName": "Tên chi tiết tiếng Việt của đúng vật trong ảnh",
       "wasteName": "Tên nhóm rác thải cụ thể",
       "datasetCategory": "battery" | "biological" | "cardboard" | "clothes" | "glass" | "metal" | "paper" | "plastic" | "shoes" | "trash",
       "category": "plastic" | "paper" | "metal" | "glass" | "organic" | "electronic" | "hazardous" | "cardboard" | "clothes" | "shoes" | "trash" | "other",
       "categoryNameVi": "Tên danh mục tiếng Việt",
       "wasteClassification": "Chất thải có thể tái chế (hoặc Hữu cơ / Nguy hại / Vô cơ còn lại)",
-      "wasteBinColor": "Màu thùng rác chuẩn (Thùng Vàng / Xanh lá / Đỏ / Xám)",
-      "materialType": "Chất liệu cụ thể",
+      "wasteBinColor": "Màu thùng rác chuẩn (Thùng Vàng - Tái chế / Xanh lá - Hữu cơ / Đỏ - Nguy hại / Xám - Vô cơ còn lại)",
+      "materialType": "Chất liệu cấu tạo thực tế nhìn thấy",
       "canRecycle": true,
       "recyclability": "high" | "medium" | "low" | "non-recyclable",
       "recyclabilityStatus": "Tuyên bố khả năng tái chế kèm tỷ lệ % và điều kiện",
@@ -210,22 +257,117 @@ Return ONLY valid JSON matching this schema:
       "co2SavedKg": 0.25,
       "decompositionTime": "Thời gian phân hủy tự nhiên",
       "confidence": 0.96,
-      "box": [top_percent, left_percent, width_percent, height_percent],
+      "box": [18, 22, 54, 60],
       "color": "#10b981"
     }
   ]
 }
-Ensure all descriptions are in Vietnamese, accurate, informative, and encouraging. Return ONLY raw JSON, no markdown backticks.
+Ensure all descriptions are in Vietnamese, accurate, informative, and strictly match what is visually in the image. Return ONLY raw JSON, no markdown backticks.
 `;
 
-    // 1. Check if OpenAI ChatGPT Vision can be used
+    // 1. Prioritize GOOGLE GEMINI VISION when Gemini API key is available (unless ChatGPT is explicitly preferred)
+    if (apiKey && preferProvider !== 'chatgpt') {
+      const requestedModel =
+        model && typeof model === 'string' && model.toLowerCase().startsWith('gemini')
+          ? model.trim()
+          : 'gemini-2.5-flash';
+
+      const candidateModels = Array.from(
+        new Set([requestedModel, 'gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'])
+      );
+
+      let lastGeminiError = '';
+      let lastGeminiStatus = 500;
+
+      for (const candidateModel of candidateModels) {
+        try {
+          const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${candidateModel}:generateContent?key=${apiKey}`;
+
+          const geminiRes = await fetch(geminiUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [
+                {
+                  parts: [
+                    { text: promptText },
+                    {
+                      inline_data: {
+                        mime_type: mimeType,
+                        data: cleanBase64,
+                      },
+                    },
+                  ],
+                },
+              ],
+              generationConfig: {
+                temperature: 0.15,
+                responseMimeType: 'application/json',
+              },
+            }),
+          });
+
+          if (geminiRes.ok) {
+            const geminiData = await geminiRes.json();
+            const candidateText = geminiData.candidates?.[0]?.content?.parts?.[0]?.text || '';
+            if (candidateText) {
+              const parsed = JSON.parse(candidateText.replace(/```json|```/g, '').trim());
+              const enriched = enrichMultiObjectResult(parsed, 'gemini', candidateModel);
+              return NextResponse.json(enriched);
+            }
+          } else {
+            const errJson = await geminiRes.json().catch(() => ({}));
+            lastGeminiStatus = geminiRes.status;
+            lastGeminiError = errJson?.error?.message || `HTTP ${geminiRes.status}`;
+            console.warn(`Gemini Vision (${candidateModel}) error:`, geminiRes.status, lastGeminiError);
+
+            // If API key is invalid or unauthorized, stop trying other models and report immediately
+            if (geminiRes.status === 400 && lastGeminiError.toLowerCase().includes('api key')) {
+              return NextResponse.json(
+                {
+                  fallback: false,
+                  error: `Gemini API Key không hợp lệ: ${lastGeminiError}. Vui lòng kiểm tra lại key tại Google AI Studio.`,
+                },
+                { status: 400 }
+              );
+            }
+            if (geminiRes.status === 403) {
+              return NextResponse.json(
+                {
+                  fallback: false,
+                  error: `Gemini API Key không có quyền truy cập (${lastGeminiError}).`,
+                },
+                { status: 403 }
+              );
+            }
+            // If 404 (model not found), continue to next fallback model
+          }
+        } catch (err: any) {
+          lastGeminiError = err?.message || 'Lỗi kết nối Gemini Vision';
+          console.warn(`Gemini Vision (${candidateModel}) exception:`, err);
+        }
+      }
+
+      // If Gemini key was provided and all Gemini models failed (and no OpenAI fallback)
+      if (!openAiKey) {
+        return NextResponse.json(
+          {
+            fallback: false,
+            error: `Không thể kết nối Google Gemini Vision (${lastGeminiError || `HTTP ${lastGeminiStatus}`}). Vui lòng kiểm tra lại Gemini API Key hoặc hạn mức sử dụng.`,
+          },
+          { status: lastGeminiStatus >= 400 ? lastGeminiStatus : 502 }
+        );
+      }
+    }
+
+    // 2. Check if OpenAI ChatGPT Vision can be used
     if (openAiKey) {
       try {
         const openaiRes = await fetch('https://api.openai.com/v1/chat/completions', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            Authorization: `Bearer ${openAiKey.trim()}`,
+            Authorization: `Bearer ${openAiKey}`,
           },
           body: JSON.stringify({
             model: 'gpt-4o-mini',
@@ -237,7 +379,7 @@ Ensure all descriptions are in Vietnamese, accurate, informative, and encouragin
                   {
                     type: 'image_url',
                     image_url: {
-                      url: image.startsWith('data:') ? image : `data:${mimeType};base64,${cleanBase64}`,
+                      url: dataUrl,
                     },
                   },
                 ],
@@ -253,7 +395,7 @@ Ensure all descriptions are in Vietnamese, accurate, informative, and encouragin
           const openaiData = await openaiRes.json();
           const content = openaiData.choices?.[0]?.message?.content || '{}';
           const parsed = JSON.parse(content);
-          const enriched = enrichMultiObjectResult(parsed);
+          const enriched = enrichMultiObjectResult(parsed, 'chatgpt', 'gpt-4o-mini');
           return NextResponse.json(enriched);
         }
       } catch (err) {
@@ -261,52 +403,10 @@ Ensure all descriptions are in Vietnamese, accurate, informative, and encouragin
       }
     }
 
-    // 2. Check if Gemini Vision can be used
-    if (apiKey) {
-      const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`;
-
-      const geminiRes = await fetch(geminiUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [
-            {
-              parts: [
-                { text: promptText },
-                {
-                  inline_data: {
-                    mime_type: mimeType,
-                    data: cleanBase64,
-                  },
-                },
-              ],
-            },
-          ],
-          generationConfig: {
-            temperature: 0.15,
-            responseMimeType: 'application/json',
-          },
-        }),
-      });
-
-      if (geminiRes.ok) {
-        const geminiData = await geminiRes.json();
-        const candidateText = geminiData.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
-
-        try {
-          const parsed = JSON.parse(candidateText.replace(/```json|```/g, '').trim());
-          const enriched = enrichMultiObjectResult(parsed);
-          return NextResponse.json(enriched);
-        } catch (parseErr) {
-          console.warn('Gemini JSON parse warning:', parseErr);
-        }
-      }
-    }
-
-    // 3. Fallback to simulator
+    // 3. Fallback to simulator only when no API key is configured
     return NextResponse.json({
       fallback: true,
-      message: 'Using Dataset-Grounded AI Simulator (12,259 samples)',
+      message: 'Chưa cấu hình Gemini API Key. Đang dùng bộ mô phỏng Dataset Archive.',
     });
   } catch (error: any) {
     console.error('API Error in /api/scan:', error);

@@ -389,7 +389,7 @@ export function EcoStoreProvider({ children }: { children: React.ReactNode }) {
   const [events, setEvents] = useState<GreenEvent[]>(INITIAL_EVENTS);
   const [geminiApiKey, setGeminiApiKeyState] = useState<string>('');
   const [openaiApiKey, setOpenaiApiKeyState] = useState<string>('');
-  const [chatModel, setChatModelState] = useState<string>('gemini-1.5-flash');
+  const [chatModel, setChatModelState] = useState<string>('gemini-2.5-flash');
   const [aiProvider, setAiProviderState] = useState<'gemini' | 'chatgpt' | 'ecobot'>('gemini');
   const [mounted, setMounted] = useState(false);
 

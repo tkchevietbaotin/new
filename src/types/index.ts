@@ -116,6 +116,8 @@ export interface ScanResult {
   datasetMatch?: DatasetReferenceMatch;
   detectedObjects?: DetectedWasteItem[]; // Hỗ trợ quét nhiều vật thể
   totalObjectsDetected?: number;
+  scanEngine?: 'gemini' | 'chatgpt' | 'dataset';
+  scanModel?: string;
 }
 
 export interface Comment {

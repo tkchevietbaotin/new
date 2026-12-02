@@ -72,8 +72,9 @@ export default function ScanUploader({
   isScanning,
   setIsScanning,
 }: ScanUploaderProps) {
-  const { geminiApiKey, openaiApiKey } = useEcoStore();
+  const { geminiApiKey, openaiApiKey, chatModel } = useEcoStore();
   const [dragActive, setDragActive] = useState(false);
+  const [scanError, setScanError] = useState<string | null>(null);
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraLoading, setCameraLoading] = useState(false);
   const [cameraError, setCameraError] = useState<{ title: string; message: string; code?: string } | null>(null);
@@ -279,15 +280,24 @@ export default function ScanUploader({
 
   const startAnalysis = async (base64Img: string, fileName?: string) => {
     setIsScanning(true);
+    setScanError(null);
     setSelectedPreview(base64Img);
 
-    setStatusMessage('Đang trích xuất đặc trưng quang phổ & hình thái vật thể...');
+    if (geminiApiKey) {
+      setStatusMessage(`Đang gửi hình ảnh tới Google Gemini Vision (${chatModel || 'gemini-2.5-flash'})...`);
+    } else {
+      setStatusMessage('Đang trích xuất đặc trưng quang phổ & hình thái vật thể...');
+    }
     const t1 = setTimeout(() => {
-      setStatusMessage('Đang đối chiếu trực tiếp với 12.259 mẫu thực tế trong Kho Dataset...');
-    }, 450);
+      setStatusMessage(
+        geminiApiKey
+          ? 'Gemini Vision đang nhận diện chi tiết các vật thể & phân tích chất liệu...'
+          : 'Đang đối chiếu với 12.259 mẫu trong Kho Dataset...'
+      );
+    }, 550);
     const t2 = setTimeout(() => {
-      setStatusMessage('Đang tính toán ma trận tương đồng đặc trưng & 5 chỉ số cốt lõi...');
-    }, 900);
+      setStatusMessage('Đang tổng hợp 5 chỉ số phân loại & hướng dẫn tái chế...');
+    }, 1100);
 
     try {
       const result = await analyzeImage({
@@ -295,10 +305,13 @@ export default function ScanUploader({
         fileName,
         apiKey: geminiApiKey,
         openaiApiKey: openaiApiKey,
+        model: chatModel,
+        preferProvider: geminiApiKey ? 'gemini' : undefined,
       });
       onScanComplete(result);
-    } catch (err) {
+    } catch (err: any) {
       console.error(err);
+      setScanError(err?.message || 'Không thể phân tích hình ảnh. Vui lòng thử lại.');
     } finally {
       clearTimeout(t1);
       clearTimeout(t2);
@@ -395,11 +408,19 @@ export default function ScanUploader({
             </span>
             <span className="font-extrabold text-slate-900 flex items-center gap-1.5">
               <span>Hệ thống AI Tự Động:</span>
-              <span className="text-emerald-800 font-black">Kết Nối & Kiểm Chứng Kho Dataset (12.259 Mẫu Thực Tế)</span>
+              {geminiApiKey ? (
+                <span className="text-emerald-800 font-black">
+                  Google Gemini Vision Trực Tiếp ({chatModel || 'gemini-2.5-flash'})
+                </span>
+              ) : (
+                <span className="text-amber-700 font-bold">
+                  Chế độ mô phỏng Dataset (Hãy nhập Gemini API Key bên trên để nhận diện chính xác)
+                </span>
+              )}
             </span>
           </div>
           <span className="text-[11px] text-emerald-800 font-bold bg-emerald-100/90 px-2.5 py-1 rounded-md border border-emerald-300/60 inline-flex items-center gap-1">
-            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> Chuẩn hóa 10 Nhóm Rác Thải
+            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> {geminiApiKey ? 'Nhận diện đa vật thể trực tiếp' : 'Chuẩn hóa 10 Nhóm Rác Thải'}
           </span>
         </div>
 
@@ -415,19 +436,33 @@ export default function ScanUploader({
             </span>
             <span className="text-slate-400 font-bold">➔</span>
             <span className="bg-blue-50 text-blue-800 font-semibold px-2 py-0.5 rounded-md border border-blue-200 whitespace-nowrap">
-              2. AI Vision Nhận dạng
-            </span>
-            <span className="text-slate-400 font-bold">➔</span>
-            <span className="bg-indigo-50 text-indigo-800 font-semibold px-2 py-0.5 rounded-md border border-indigo-200 whitespace-nowrap">
-              3. Đối chiếu 12.259 mẫu Dataset
+              2. Google Gemini Vision Phân tích
             </span>
             <span className="text-slate-400 font-bold">➔</span>
             <span className="bg-emerald-600 text-white font-bold px-2 py-0.5 rounded-md shadow-2xs whitespace-nowrap">
-              4. Xuất 5 Thông Tin Cốt Lõi
+              3. Xuất 5 Thông Tin Cốt Lõi
             </span>
           </div>
         </div>
       </div>
+
+      {/* Gemini Vision Error Banner */}
+      {scanError && (
+        <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 flex items-start gap-3 text-xs leading-relaxed animate-in fade-in">
+          <AlertCircle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
+          <div className="flex-1 space-y-1">
+            <p className="font-bold">Lỗi nhận diện hình ảnh với Gemini Vision:</p>
+            <p>{scanError}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setScanError(null)}
+            className="p-1 text-rose-500 hover:text-rose-800"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
 
       {/* Upload Zone */}
       <div
