@@ -389,7 +389,7 @@ export function EcoStoreProvider({ children }: { children: React.ReactNode }) {
   const [events, setEvents] = useState<GreenEvent[]>(INITIAL_EVENTS);
   const [geminiApiKey, setGeminiApiKeyState] = useState<string>('');
   const [openaiApiKey, setOpenaiApiKeyState] = useState<string>('');
-  const [chatModel, setChatModelState] = useState<string>('gemini-2.5-flash');
+  const [chatModel, setChatModelState] = useState<string>('gemini-3.5-flash-lite');
   const [aiProvider, setAiProviderState] = useState<'gemini' | 'chatgpt' | 'ecobot'>('gemini');
   const [mounted, setMounted] = useState(false);
 
@@ -445,7 +445,15 @@ export function EcoStoreProvider({ children }: { children: React.ReactNode }) {
       if (savedOpenAiKey) setOpenaiApiKeyState(savedOpenAiKey);
 
       const savedModel = localStorage.getItem(STORAGE_KEYS.CHAT_MODEL);
-      if (savedModel) setChatModelState(savedModel);
+      if (savedModel) {
+        const retiredModels = ['gemini-1.5-flash', 'gemini-1.5-pro', 'gemini-2.0-flash', 'gemini-2.0-flash-lite', 'gemini-2.5-flash'];
+        if (retiredModels.includes(savedModel)) {
+          setChatModelState('gemini-3.5-flash-lite');
+          localStorage.setItem(STORAGE_KEYS.CHAT_MODEL, 'gemini-3.5-flash-lite');
+        } else {
+          setChatModelState(savedModel);
+        }
+      }
 
       const savedProvider = localStorage.getItem(STORAGE_KEYS.AI_PROVIDER);
       if (savedProvider) setAiProviderState(savedProvider as any);

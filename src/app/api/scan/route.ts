@@ -53,7 +53,7 @@ const DATASET_COUNTS: Record<string, { count: number; nameVi: string; sampleImag
   },
 };
 
-const DEFAULT_GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+const DEFAULT_GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 const ALLOWED_MIME = ['image/jpeg', 'image/png', 'image/webp'];
 const PALETTE = ['#10b981', '#3b82f6', '#f59e0b', '#8b5cf6', '#ef4444', '#06b6d4', '#ec4899'];
 
@@ -126,6 +126,11 @@ function enrichMultiObjectResult(parsed: any, scanEngine: 'gemini' | 'chatgpt', 
     const meta = DATASET_COUNTS[catKey];
     const color = obj.color || PALETTE[idx % PALETTE.length];
 
+    let normalizedBox = Array.isArray(obj.box) && obj.box.length === 4 ? obj.box : [15, 20, 50, 60];
+    if (normalizedBox.some((v: number) => v > 100)) {
+      normalizedBox = normalizedBox.map((v: number) => Math.max(2, Math.min(95, Math.round(v / 10))));
+    }
+
     const match = meta
       ? {
           categoryKey: catKey,
@@ -143,6 +148,7 @@ function enrichMultiObjectResult(parsed: any, scanEngine: 'gemini' | 'chatgpt', 
       ...obj,
       id: obj.id || `obj-${idx + 1}`,
       datasetCategory: catKey,
+      box: normalizedBox,
       color,
       ...(match ? { datasetMatch: match } : {}),
     };
@@ -291,9 +297,9 @@ Ensure all descriptions are in Vietnamese, accurate, informative, and strictly m
         new Set([
           requestedModel,
           DEFAULT_GEMINI_MODEL,
-          'gemini-2.0-flash',
-          'gemini-2.5-flash-lite',
-          'gemini-2.0-flash-lite',
+          'gemini-flash-lite-latest',
+          'gemini-3.5-flash',
+          'gemini-flash-latest',
         ])
       );
 
@@ -328,6 +334,68 @@ Ensure all descriptions are in Vietnamese, accurate, informative, and strictly m
               generationConfig: {
                 temperature: 0.15,
                 responseMimeType: 'application/json',
+                responseSchema: {
+                  type: 'OBJECT',
+                  properties: {
+                    totalObjects: { type: 'INTEGER' },
+                    upcyclingTips: {
+                      type: 'ARRAY',
+                      items: { type: 'STRING' },
+                    },
+                    detectedObjects: {
+                      type: 'ARRAY',
+                      items: {
+                        type: 'OBJECT',
+                        properties: {
+                          id: { type: 'STRING' },
+                          itemName: { type: 'STRING' },
+                          wasteName: { type: 'STRING' },
+                          datasetCategory: { type: 'STRING' },
+                          category: { type: 'STRING' },
+                          categoryNameVi: { type: 'STRING' },
+                          wasteClassification: { type: 'STRING' },
+                          wasteBinColor: { type: 'STRING' },
+                          materialType: { type: 'STRING' },
+                          canRecycle: { type: 'BOOLEAN' },
+                          recyclability: { type: 'STRING' },
+                          recyclabilityStatus: { type: 'STRING' },
+                          recyclingProducts: {
+                            type: 'ARRAY',
+                            items: { type: 'STRING' },
+                          },
+                          actionGuide: {
+                            type: 'ARRAY',
+                            items: { type: 'STRING' },
+                          },
+                          ecoScore: { type: 'INTEGER' },
+                          co2SavedKg: { type: 'NUMBER' },
+                          decompositionTime: { type: 'STRING' },
+                          confidence: { type: 'NUMBER' },
+                          box: {
+                            type: 'ARRAY',
+                            items: { type: 'NUMBER' },
+                          },
+                          color: { type: 'STRING' },
+                        },
+                        required: [
+                          'itemName',
+                          'wasteName',
+                          'category',
+                          'categoryNameVi',
+                          'wasteClassification',
+                          'wasteBinColor',
+                          'materialType',
+                          'canRecycle',
+                          'recyclability',
+                          'recyclabilityStatus',
+                          'recyclingProducts',
+                          'actionGuide',
+                        ],
+                      },
+                    },
+                  },
+                  required: ['detectedObjects'],
+                },
               },
             }),
           });

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-const DEFAULT_GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+const DEFAULT_GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 const ALLOWED_MIME = ['image/jpeg', 'image/png', 'image/webp'];
 
 interface GeminiCallResult {
@@ -71,7 +71,13 @@ async function callGeminiChat(params: {
       : DEFAULT_GEMINI_MODEL;
 
   const candidateModels = Array.from(
-    new Set([primaryModel, DEFAULT_GEMINI_MODEL, 'gemini-2.0-flash', 'gemini-2.5-flash-lite'])
+    new Set([
+      primaryModel,
+      DEFAULT_GEMINI_MODEL,
+      'gemini-flash-lite-latest',
+      'gemini-3.5-flash',
+      'gemini-flash-latest',
+    ])
   );
 
   let lastError: { status: number; detail: any } | null = null;

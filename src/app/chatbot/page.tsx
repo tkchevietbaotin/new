@@ -637,13 +637,14 @@ export default function ChatbotPage() {
                     Mô hình Gemini Vision
                   </label>
                   <select
-                    value={tempModel.startsWith('gemini') ? tempModel : 'gemini-2.5-flash'}
+                    value={tempModel.startsWith('gemini') ? tempModel : 'gemini-3.5-flash-lite'}
                     onChange={(e) => setTempModel(e.target.value)}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs text-slate-800 font-semibold focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
                   >
-                    <option value="gemini-2.5-flash">Gemini 2.5 Flash (Khuyên dùng - Nhanh, Siêu nhạy, Vision mới nhất)</option>
-                    <option value="gemini-2.5-pro">Gemini 2.5 Pro (Mạnh nhất - Phân tích chi tiết chuyên sâu)</option>
-                    <option value="gemini-2.0-flash">Gemini 2.0 Flash (Ổn định, Tốc độ cao)</option>
+                    <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash Lite (Khuyên dùng - Nhanh, Siêu nhạy)</option>
+                    <option value="gemini-flash-lite-latest">Gemini Flash Lite Latest (Ổn định)</option>
+                    <option value="gemini-3.5-flash">Gemini 3.5 Flash (Phân tích chuyên sâu)</option>
+                    <option value="gemini-flash-latest">Gemini Flash Latest</option>
                   </select>
                 </div>
               </div>
