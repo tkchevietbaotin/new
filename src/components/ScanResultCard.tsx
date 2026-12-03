@@ -253,6 +253,20 @@ export default function ScanResultCard({
       </div>
 
       <div className="p-6 sm:p-8 space-y-7">
+        {/* Gemini Vision Fallback Warning (if API key failed or quota exceeded) */}
+        {result.scanWarning && (
+          <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 flex items-start gap-3 text-xs leading-relaxed">
+            <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+            <div className="space-y-1">
+              <p className="font-bold">
+                Lưu ý: Không thể kết nối trực tiếp Google Gemini Vision ({result.scanWarning})
+              </p>
+              <p className="text-amber-800">
+                Hệ thống đã tự động chuyển sang bộ phân tích dự phòng để bạn không bị gián đoạn. Hãy kiểm tra lại Gemini API Key ở phía trên trang Quét AI để có độ chính xác cao nhất.
+              </p>
+            </div>
+          </div>
+        )}
         {/* ========================================================================= */}
         {/* MULTI-OBJECT SELECTOR BAR (Thanh chọn từng vật thể trong ảnh) */}
         {/* ========================================================================= */}

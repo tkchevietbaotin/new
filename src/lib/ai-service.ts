@@ -467,12 +467,14 @@ export async function analyzeImage(request: AIAnalysisRequest): Promise<ScanResu
     return null;
   });
 
+  let geminiWarning: string | undefined;
+
   if (res) {
     const data = await res.json().catch(() => null);
-    if (!res.ok || (data && data.fallback === false && data.error)) {
-      throw new Error(
-        data?.error || `Lỗi kết nối AI Vision (HTTP ${res.status}). Vui lòng kiểm tra lại Gemini API Key.`
-      );
+    if (data?.geminiError) {
+      geminiWarning = data.geminiError;
+    } else if (!res.ok && data?.error) {
+      geminiWarning = data.error;
     }
 
     if (res.ok && data && data.itemName && !data.fallback) {
@@ -633,5 +635,6 @@ export async function analyzeImage(request: AIAnalysisRequest): Promise<ScanResu
     ],
     datasetMatch: matchResult.datasetMatch,
     scanEngine: 'dataset',
+    ...(geminiWarning ? { scanWarning: geminiWarning } : {}),
   };
 }

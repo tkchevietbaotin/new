@@ -118,6 +118,7 @@ export interface ScanResult {
   totalObjectsDetected?: number;
   scanEngine?: 'gemini' | 'chatgpt' | 'dataset';
   scanModel?: string;
+  scanWarning?: string;
 }
 
 export interface Comment {

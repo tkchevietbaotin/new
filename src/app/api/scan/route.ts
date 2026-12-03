@@ -193,7 +193,9 @@ export async function POST(req: NextRequest) {
       process.env.OPENAI_API_KEY ||
       process.env.NEXT_PUBLIC_OPENAI_API_KEY ||
       ''
-    ).trim();
+    )
+      .replace(/^['"]|['"]$/g, '')
+      .trim();
 
     const apiKey = (
       req.headers.get('x-gemini-key') ||
@@ -201,7 +203,9 @@ export async function POST(req: NextRequest) {
       process.env.GEMINI_API_KEY ||
       process.env.NEXT_PUBLIC_GEMINI_API_KEY ||
       ''
-    ).trim();
+    )
+      .replace(/^['"]|['"]$/g, '')
+      .trim();
 
     const resolvedImage = await resolveImageToBase64(image, req);
     if (!resolvedImage || !resolvedImage.base64) {
@@ -265,6 +269,8 @@ Return ONLY valid JSON matching this schema:
 Ensure all descriptions are in Vietnamese, accurate, informative, and strictly match what is visually in the image. Return ONLY raw JSON, no markdown backticks.
 `;
 
+    let geminiWarningMessage = '';
+
     // 1. Prioritize GOOGLE GEMINI VISION when Gemini API key is available (unless ChatGPT is explicitly preferred)
     if (apiKey && preferProvider !== 'chatgpt') {
       const requestedModel =
@@ -273,7 +279,14 @@ Ensure all descriptions are in Vietnamese, accurate, informative, and strictly m
           : 'gemini-2.5-flash';
 
       const candidateModels = Array.from(
-        new Set([requestedModel, 'gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'])
+        new Set([
+          requestedModel,
+          'gemini-2.5-flash',
+          'gemini-2.0-flash',
+          'gemini-2.5-flash-lite',
+          'gemini-2.0-flash-lite',
+          'gemini-1.5-flash',
+        ])
       );
 
       let lastGeminiError = '';
@@ -281,7 +294,7 @@ Ensure all descriptions are in Vietnamese, accurate, informative, and strictly m
 
       for (const candidateModel of candidateModels) {
         try {
-          const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${candidateModel}:generateContent?key=${apiKey}`;
+          const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${candidateModel}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
           const geminiRes = await fetch(geminiUrl, {
             method: 'POST',
@@ -310,8 +323,9 @@ Ensure all descriptions are in Vietnamese, accurate, informative, and strictly m
           if (geminiRes.ok) {
             const geminiData = await geminiRes.json();
             const candidateText = geminiData.candidates?.[0]?.content?.parts?.[0]?.text || '';
-            if (candidateText) {
-              const parsed = JSON.parse(candidateText.replace(/```json|```/g, '').trim());
+            const jsonMatch = candidateText.match(/\{[\s\S]*\}/);
+            if (jsonMatch) {
+              const parsed = JSON.parse(jsonMatch[0]);
               const enriched = enrichMultiObjectResult(parsed, 'gemini', candidateModel);
               return NextResponse.json(enriched);
             }
@@ -321,26 +335,14 @@ Ensure all descriptions are in Vietnamese, accurate, informative, and strictly m
             lastGeminiError = errJson?.error?.message || `HTTP ${geminiRes.status}`;
             console.warn(`Gemini Vision (${candidateModel}) error:`, geminiRes.status, lastGeminiError);
 
-            // If API key is invalid or unauthorized, stop trying other models and report immediately
-            if (geminiRes.status === 400 && lastGeminiError.toLowerCase().includes('api key')) {
-              return NextResponse.json(
-                {
-                  fallback: false,
-                  error: `Gemini API Key không hợp lệ: ${lastGeminiError}. Vui lòng kiểm tra lại key tại Google AI Studio.`,
-                },
-                { status: 400 }
-              );
+            // If API key is invalid or unauthorized, stop trying other models
+            if (
+              (geminiRes.status === 400 && lastGeminiError.toLowerCase().includes('api key')) ||
+              geminiRes.status === 403
+            ) {
+              geminiWarningMessage = `Gemini API Key không hợp lệ hoặc bị từ chối (${lastGeminiError}).`;
+              break;
             }
-            if (geminiRes.status === 403) {
-              return NextResponse.json(
-                {
-                  fallback: false,
-                  error: `Gemini API Key không có quyền truy cập (${lastGeminiError}).`,
-                },
-                { status: 403 }
-              );
-            }
-            // If 404 (model not found), continue to next fallback model
           }
         } catch (err: any) {
           lastGeminiError = err?.message || 'Lỗi kết nối Gemini Vision';
@@ -348,15 +350,8 @@ Ensure all descriptions are in Vietnamese, accurate, informative, and strictly m
         }
       }
 
-      // If Gemini key was provided and all Gemini models failed (and no OpenAI fallback)
-      if (!openAiKey) {
-        return NextResponse.json(
-          {
-            fallback: false,
-            error: `Không thể kết nối Google Gemini Vision (${lastGeminiError || `HTTP ${lastGeminiStatus}`}). Vui lòng kiểm tra lại Gemini API Key hoặc hạn mức sử dụng.`,
-          },
-          { status: lastGeminiStatus >= 400 ? lastGeminiStatus : 502 }
-        );
+      if (!geminiWarningMessage) {
+        geminiWarningMessage = `Không thể kết nối Google Gemini Vision (${lastGeminiError || `HTTP ${lastGeminiStatus}`}).`;
       }
     }
 
@@ -394,7 +389,8 @@ Ensure all descriptions are in Vietnamese, accurate, informative, and strictly m
         if (openaiRes.ok) {
           const openaiData = await openaiRes.json();
           const content = openaiData.choices?.[0]?.message?.content || '{}';
-          const parsed = JSON.parse(content);
+          const jsonMatch = content.match(/\{[\s\S]*\}/);
+          const parsed = JSON.parse(jsonMatch ? jsonMatch[0] : content);
           const enriched = enrichMultiObjectResult(parsed, 'chatgpt', 'gpt-4o-mini');
           return NextResponse.json(enriched);
         }
@@ -403,10 +399,13 @@ Ensure all descriptions are in Vietnamese, accurate, informative, and strictly m
       }
     }
 
-    // 3. Fallback to simulator only when no API key is configured
+    // 3. Safe fallback to Dataset Vision Engine so user is NEVER blocked from scanning
     return NextResponse.json({
       fallback: true,
-      message: 'Chưa cấu hình Gemini API Key. Đang dùng bộ mô phỏng Dataset Archive.',
+      geminiError: geminiWarningMessage || undefined,
+      message:
+        geminiWarningMessage ||
+        'Chưa cấu hình Gemini API Key. Đang dùng bộ nhận diện dự phòng.',
     });
   } catch (error: any) {
     console.error('API Error in /api/scan:', error);

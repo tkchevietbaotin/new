@@ -181,16 +181,30 @@ export default function ScanPage() {
                 </div>
               </div>
 
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
                 <span className="text-[11px] text-slate-500">
                   Key chỉ lưu trên trình duyệt của bạn, dùng trực tiếp cho cả Quét AI & EcoBot.
                 </span>
-                <button
-                  type="submit"
-                  className="px-4 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors shrink-0 cursor-pointer"
-                >
-                  Lưu & Kích hoạt Gemini
-                </button>
+                <div className="flex items-center gap-2 shrink-0">
+                  {geminiApiKey && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTempKey('');
+                        setGeminiApiKey('');
+                      }}
+                      className="px-3 py-1.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold transition-colors cursor-pointer"
+                    >
+                      Xóa Key
+                    </button>
+                  )}
+                  <button
+                    type="submit"
+                    className="px-4 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors cursor-pointer"
+                  >
+                    Lưu & Kích hoạt Gemini
+                  </button>
+                </div>
               </div>
             </form>
           )}

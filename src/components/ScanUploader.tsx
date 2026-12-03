@@ -278,6 +278,41 @@ export default function ScanUploader({
     setCameraLoading(false);
   };
 
+  const compressImageDataUrl = (input: string): Promise<string> => {
+    return new Promise((resolve) => {
+      if (!input.startsWith('data:image/')) {
+        resolve(input);
+        return;
+      }
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const maxDim = 1024;
+          let { width, height } = img;
+          if (width > maxDim || height > maxDim) {
+            const ratio = Math.min(maxDim / width, maxDim / height);
+            width = Math.round(width * ratio);
+            height = Math.round(height * ratio);
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            resolve(input);
+            return;
+          }
+          ctx.drawImage(img, 0, 0, width, height);
+          resolve(canvas.toDataURL('image/jpeg', 0.85));
+        } catch {
+          resolve(input);
+        }
+      };
+      img.onerror = () => resolve(input);
+      img.src = input;
+    });
+  };
+
   const startAnalysis = async (base64Img: string, fileName?: string) => {
     setIsScanning(true);
     setScanError(null);
@@ -300,8 +335,9 @@ export default function ScanUploader({
     }, 1100);
 
     try {
+      const optimizedImg = await compressImageDataUrl(base64Img);
       const result = await analyzeImage({
-        imageBase64: base64Img,
+        imageBase64: optimizedImg,
         fileName,
         apiKey: geminiApiKey,
         openaiApiKey: openaiApiKey,
