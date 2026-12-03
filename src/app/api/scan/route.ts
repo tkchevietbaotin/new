@@ -53,6 +53,8 @@ const DATASET_COUNTS: Record<string, { count: number; nameVi: string; sampleImag
   },
 };
 
+const DEFAULT_GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+const ALLOWED_MIME = ['image/jpeg', 'image/png', 'image/webp'];
 const PALETTE = ['#10b981', '#3b82f6', '#f59e0b', '#8b5cf6', '#ef4444', '#06b6d4', '#ec4899'];
 
 async function resolveImageToBase64(
@@ -191,7 +193,6 @@ export async function POST(req: NextRequest) {
       req.headers.get('x-openai-key') ||
       openaiApiKey ||
       process.env.OPENAI_API_KEY ||
-      process.env.NEXT_PUBLIC_OPENAI_API_KEY ||
       ''
     )
       .replace(/^['"]|['"]$/g, '')
@@ -201,7 +202,6 @@ export async function POST(req: NextRequest) {
       req.headers.get('x-gemini-key') ||
       geminiApiKey ||
       process.env.GEMINI_API_KEY ||
-      process.env.NEXT_PUBLIC_GEMINI_API_KEY ||
       ''
     )
       .replace(/^['"]|['"]$/g, '')
@@ -219,6 +219,15 @@ export async function POST(req: NextRequest) {
     }
 
     const { base64: cleanBase64, mimeType, dataUrl } = resolvedImage;
+    if (!ALLOWED_MIME.includes(mimeType.toLowerCase())) {
+      return NextResponse.json(
+        {
+          fallback: false,
+          error: `Định dạng ảnh (${mimeType}) không được hỗ trợ. Chỉ chấp nhận JPG, PNG hoặc WebP.`,
+        },
+        { status: 400 }
+      );
+    }
 
     const promptText = `
 You are an expert Environmental & Computer Vision AI specialized in Vietnam waste sorting regulations and circular economy.
@@ -276,16 +285,15 @@ Ensure all descriptions are in Vietnamese, accurate, informative, and strictly m
       const requestedModel =
         model && typeof model === 'string' && model.toLowerCase().startsWith('gemini')
           ? model.trim()
-          : 'gemini-2.5-flash';
+          : DEFAULT_GEMINI_MODEL;
 
       const candidateModels = Array.from(
         new Set([
           requestedModel,
-          'gemini-2.5-flash',
+          DEFAULT_GEMINI_MODEL,
           'gemini-2.0-flash',
           'gemini-2.5-flash-lite',
           'gemini-2.0-flash-lite',
-          'gemini-1.5-flash',
         ])
       );
 
@@ -294,22 +302,26 @@ Ensure all descriptions are in Vietnamese, accurate, informative, and strictly m
 
       for (const candidateModel of candidateModels) {
         try {
-          const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${candidateModel}:generateContent?key=${encodeURIComponent(apiKey)}`;
+          const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${candidateModel}:generateContent`;
 
           const geminiRes = await fetch(geminiUrl, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+              'Content-Type': 'application/json',
+              'x-goog-api-key': apiKey,
+            },
             body: JSON.stringify({
               contents: [
                 {
+                  role: 'user',
                   parts: [
-                    { text: promptText },
                     {
-                      inline_data: {
-                        mime_type: mimeType,
+                      inlineData: {
+                        mimeType: mimeType.toLowerCase(),
                         data: cleanBase64,
                       },
                     },
+                    { text: promptText },
                   ],
                 },
               ],
@@ -322,13 +334,18 @@ Ensure all descriptions are in Vietnamese, accurate, informative, and strictly m
 
           if (geminiRes.ok) {
             const geminiData = await geminiRes.json();
-            const candidateText = geminiData.candidates?.[0]?.content?.parts?.[0]?.text || '';
+            const cand = geminiData.candidates?.[0];
+            const candidateText = (cand?.content?.parts || [])
+              .map((p: any) => p.text || '')
+              .join('')
+              .trim();
             const jsonMatch = candidateText.match(/\{[\s\S]*\}/);
             if (jsonMatch) {
               const parsed = JSON.parse(jsonMatch[0]);
               const enriched = enrichMultiObjectResult(parsed, 'gemini', candidateModel);
               return NextResponse.json(enriched);
             }
+            console.warn('Gemini Vision empty/non-JSON:', cand?.finishReason, geminiData.promptFeedback);
           } else {
             const errJson = await geminiRes.json().catch(() => ({}));
             lastGeminiStatus = geminiRes.status;

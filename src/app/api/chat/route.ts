@@ -1,5 +1,154 @@
 import { NextRequest, NextResponse } from 'next/server';
 
+const DEFAULT_GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+const ALLOWED_MIME = ['image/jpeg', 'image/png', 'image/webp'];
+
+interface GeminiCallResult {
+  replyText?: string;
+  modelUsed?: string;
+  error?: { status: number; detail: any } | null;
+}
+
+async function resolveImagePayload(
+  activeImage: string,
+  req: NextRequest
+): Promise<{ base64: string; mimeType: string; dataUrl: string } | { error: string }> {
+  if (activeImage.startsWith('data:')) {
+    const cleanBase64 = activeImage.includes(',') ? activeImage.split(',')[1] : activeImage;
+    const mimeMatch = activeImage.match(/^data:([a-zA-Z0-9]+\/[a-zA-Z0-9-.+]+);base64,/);
+    const mimeType = mimeMatch ? mimeMatch[1].toLowerCase() : 'image/jpeg';
+
+    if (!ALLOWED_MIME.includes(mimeType)) {
+      return { error: `Định dạng ảnh (${mimeType}) không được hỗ trợ. Vui lòng dùng JPG, PNG hoặc WebP.` };
+    }
+    return { base64: cleanBase64, mimeType, dataUrl: activeImage };
+  }
+
+  // Handle http/https/relative image URL
+  try {
+    const targetUrl = activeImage.startsWith('/')
+      ? new URL(activeImage, req.url).toString()
+      : activeImage;
+
+    if (targetUrl.startsWith('http://') || targetUrl.startsWith('https://')) {
+      const imgRes = await fetch(targetUrl);
+      if (!imgRes.ok) {
+        return { error: 'Không thể tải ảnh từ URL đính kèm.' };
+      }
+      const rawContentType = (imgRes.headers.get('content-type') || 'image/jpeg').split(';')[0].toLowerCase();
+      if (!ALLOWED_MIME.includes(rawContentType)) {
+        return { error: `Định dạng ảnh (${rawContentType}) không được hỗ trợ. Vui lòng dùng JPG, PNG hoặc WebP.` };
+      }
+      const arrayBuf = await imgRes.arrayBuffer();
+      const base64 = Buffer.from(arrayBuf).toString('base64');
+      return {
+        base64,
+        mimeType: rawContentType,
+        dataUrl: `data:${rawContentType};base64,${base64}`,
+      };
+    }
+  } catch (err) {
+    console.warn('Could not fetch image URL in /api/chat:', err);
+  }
+
+  return { error: 'Dữ liệu hình ảnh không hợp lệ.' };
+}
+
+async function callGeminiChat(params: {
+  geminiKey: string;
+  requestedModel?: string;
+  systemPrompt: string;
+  userPrompt: string;
+  cleanBase64?: string;
+  mimeType?: string;
+}): Promise<GeminiCallResult> {
+  const { geminiKey, requestedModel, systemPrompt, userPrompt, cleanBase64, mimeType } = params;
+
+  const cleanKey = geminiKey.replace(/^['"]|['"]$/g, '').trim();
+  const primaryModel =
+    requestedModel && requestedModel.toLowerCase().startsWith('gemini')
+      ? requestedModel.trim()
+      : DEFAULT_GEMINI_MODEL;
+
+  const candidateModels = Array.from(
+    new Set([primaryModel, DEFAULT_GEMINI_MODEL, 'gemini-2.0-flash', 'gemini-2.5-flash-lite'])
+  );
+
+  let lastError: { status: number; detail: any } | null = null;
+
+  for (const geminiModel of candidateModels) {
+    try {
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': cleanKey,
+          },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: systemPrompt }] },
+            contents: [
+              {
+                role: 'user',
+                parts: [
+                  ...(cleanBase64 && mimeType
+                    ? [{ inlineData: { mimeType, data: cleanBase64 } }]
+                    : []),
+                  { text: userPrompt },
+                ],
+              },
+            ],
+            generationConfig: {
+              temperature: 0.4,
+              maxOutputTokens: 2048,
+            },
+          }),
+        }
+      );
+
+      if (res.ok) {
+        const data = await res.json();
+        const cand = data.candidates?.[0];
+        const replyText = (cand?.content?.parts || [])
+          .map((p: any) => p.text || '')
+          .join('')
+          .trim();
+
+        if (replyText) {
+          return { replyText, modelUsed: geminiModel, error: null };
+        }
+
+        console.warn('Gemini empty response:', cand?.finishReason, data.promptFeedback);
+        lastError = {
+          status: 422,
+          detail: `Gemini trả về rỗng (finishReason: ${cand?.finishReason || 'unknown'})`,
+        };
+      } else {
+        const errData = await res.json().catch(() => ({}));
+        lastError = {
+          status: res.status,
+          detail: errData?.error?.message || errData,
+        };
+        console.error(`Gemini error (${geminiModel}):`, lastError);
+
+        // Stop early on invalid key or permission denied
+        if (
+          res.status === 403 ||
+          (res.status === 400 && String(lastError.detail).toLowerCase().includes('api key'))
+        ) {
+          break;
+        }
+      }
+    } catch (err: any) {
+      lastError = { status: 500, detail: err?.message || 'Network error' };
+      console.error(`Gemini exception (${geminiModel}):`, lastError);
+    }
+  }
+
+  return { error: lastError };
+}
+
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
@@ -16,19 +165,23 @@ export async function POST(req: NextRequest) {
 
     const activeImage = imageAttachment || image;
 
-    // Check for OpenAI API key (ChatGPT)
-    const openAiKey =
+    const openAiKey = (
       req.headers.get('x-openai-key') ||
       openaiApiKey ||
       process.env.OPENAI_API_KEY ||
-      process.env.NEXT_PUBLIC_OPENAI_API_KEY;
+      ''
+    )
+      .replace(/^['"]|['"]$/g, '')
+      .trim();
 
-    // Check for Gemini API key
-    const geminiKey =
+    const geminiKey = (
       req.headers.get('x-gemini-key') ||
       geminiApiKey ||
       process.env.GEMINI_API_KEY ||
-      process.env.NEXT_PUBLIC_GEMINI_API_KEY;
+      ''
+    )
+      .replace(/^['"]|['"]$/g, '')
+      .trim();
 
     const systemPrompt = `
 Bạn là EcoBot AI - Chuyên gia cố vấn môi trường, phân loại rác thải và kinh tế tuần hoàn tại Việt Nam, tích hợp sức mạnh trí tuệ nhân tạo Gemini Vision & ChatGPT, đối chiếu trực tiếp với bộ dữ liệu chuẩn hóa 10 nhóm rác thải (12.259 mẫu thực tế từ archive):
@@ -49,87 +202,63 @@ NGUYÊN TẮC TRẢ LỜI:
   2. **Chất thải loại gì:** Thuộc nhóm chất thải nào theo Quy chuẩn phân loại rác tại nguồn Việt Nam (Rác tái chế được / Rác hữu cơ dễ phân hủy / Rác vô cơ còn lại / Rác nguy hại sinh hoạt). Chỉ rõ màu thùng rác tương ứng (Vàng/Trắng: Tái chế, Xanh lá: Hữu cơ, Đỏ: Nguy hại, Xám: Vô cơ còn lại).
   3. **Cần làm gì với nó:** Các bước hành động cụ thể, chi tiết từ làm sạch, bóc tách đến vứt đúng nơi quy định.
   4. **Có thể tái chế được không:** Trả lời rõ Có / Không / Có điều kiện, kèm tỷ lệ % và điều kiện cần thiết.
-  5. **Tái chế được những gì?:** Liệt kê chi tiết các sản phẩm thành phẩm, nguyên liệu tái sinh có thể tạo ra từ loại rác này (Ví dụ: chai nhựa thành hạt rPET dệt áo, lon nhôm thành thỏi nhôm đúc vỏ máy, rác hữu cơ thành phân vi sinh compost...).
+  5. **Tái chế được những gì?:** Liệt kê chi tiết các sản phẩm thành phẩm, nguyên liệu tái sinh có thể tạo ra từ loại rác này.
 
 - Sử dụng phong cách thân thiện, khách quan, giàu năng lượng tích cực, dùng định dạng Markdown rõ ràng, gạch đầu dòng và emoji trực quan.
 `;
 
-    // Process image format if available for vision models
+    // Validate & resolve image if provided
     let cleanBase64 = '';
     let mimeType = 'image/jpeg';
+    let imageDataUrl = '';
+
     if (activeImage) {
-      cleanBase64 = activeImage.includes(',') ? activeImage.split(',')[1] : activeImage;
-      const mimeMatch = activeImage.match(/^data:([a-zA-Z0-9]+\/[a-zA-Z0-9-.+]+);base64,/);
-      mimeType = mimeMatch ? mimeMatch[1] : 'image/jpeg';
+      const resolved = await resolveImagePayload(activeImage, req);
+      if ('error' in resolved) {
+        return NextResponse.json({ error: resolved.error }, { status: 400 });
+      }
+      cleanBase64 = resolved.base64;
+      mimeType = resolved.mimeType;
+      imageDataUrl = resolved.dataUrl;
     }
 
-    // Determine target provider order
-    const isGeminiExplicit =
+    let userPrompt = message || 'Hãy phân tích hình ảnh này và cho biết 5 thông tin cốt lõi về phân loại & tái chế rác.';
+    if (scanItemAttachment) {
+      userPrompt += `\n[Thông tin vật quét: "${scanItemAttachment.itemName}", Loại: "${scanItemAttachment.categoryNameVi}", Chất liệu: "${scanItemAttachment.materialType}"]`;
+    }
+
+    const isGeminiPreferred =
       provider === 'gemini' ||
       (model && model.toLowerCase().startsWith('gemini')) ||
-      (geminiKey && !openAiKey);
+      (Boolean(geminiKey) && provider !== 'chatgpt');
 
-    // 1. CALL GOOGLE GEMINI VISION API (If requested or Gemini key present)
-    if (geminiKey && isGeminiExplicit) {
-      try {
-        const geminiModel =
-          model && model.toLowerCase().startsWith('gemini') ? model : 'gemini-1.5-flash';
-        const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${geminiKey.trim()}`;
+    let geminiError: { status: number; detail: any } | null = null;
 
-        const parts: any[] = [{ text: systemPrompt }];
+    // 1. CALL GOOGLE GEMINI VISION API (If preferred or Gemini key present)
+    if (geminiKey && isGeminiPreferred) {
+      const geminiResult = await callGeminiChat({
+        geminiKey,
+        requestedModel: model,
+        systemPrompt,
+        userPrompt: `Câu hỏi/Yêu cầu của người dùng: ${userPrompt}`,
+        cleanBase64,
+        mimeType,
+      });
 
-        let userPrompt = message || 'Hãy phân tích hình ảnh này và cho biết 5 thông tin cốt lõi về phân loại & tái chế rác.';
-        if (scanItemAttachment) {
-          userPrompt += `\n[Thông tin vật quét: "${scanItemAttachment.itemName}", Loại: "${scanItemAttachment.categoryNameVi}", Chất liệu: "${scanItemAttachment.materialType}"]`;
-        }
-        parts.push({ text: `Câu hỏi/Yêu cầu của người dùng: ${userPrompt}` });
-
-        if (activeImage && cleanBase64) {
-          parts.push({
-            inline_data: {
-              mime_type: mimeType,
-              data: cleanBase64,
-            },
-          });
-        }
-
-        const geminiRes = await fetch(geminiUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ role: 'user', parts }],
-            generationConfig: {
-              temperature: 0.4,
-              maxOutputTokens: 1500,
-            },
-          }),
+      if (geminiResult.replyText) {
+        return NextResponse.json({
+          reply: geminiResult.replyText,
+          aiProvider: 'gemini',
+          model: geminiResult.modelUsed,
+          suggestions: [
+            'Món này tái chế thành những sản phẩm gì?',
+            'Quy trình làm sạch chuẩn trước khi vứt?',
+            'Thời gian phân hủy tự nhiên là bao lâu?',
+            'Điểm thu gom gần tôi nhất ở đâu?',
+          ],
         });
-
-        if (geminiRes.ok) {
-          const geminiData = await geminiRes.json();
-          const replyText =
-            geminiData.candidates?.[0]?.content?.parts?.[0]?.text || '';
-
-          if (replyText) {
-            return NextResponse.json({
-              reply: replyText,
-              aiProvider: 'gemini',
-              model: geminiModel,
-              suggestions: [
-                'Món này tái chế thành những sản phẩm gì?',
-                'Quy trình làm sạch chuẩn trước khi vứt?',
-                'Thời gian phân hủy tự nhiên là bao lâu?',
-                'Điểm thu gom gần tôi nhất ở đâu?',
-              ],
-            });
-          }
-        } else {
-          const errData = await geminiRes.json().catch(() => ({}));
-          console.warn('Gemini Vision API error response:', geminiRes.status, errData);
-        }
-      } catch (err) {
-        console.warn('Gemini Vision attempt error:', err);
       }
+      geminiError = geminiResult.error || null;
     }
 
     // 2. CALL OPENAI CHATGPT VISION API (If OpenAI key present)
@@ -138,30 +267,22 @@ NGUYÊN TẮC TRẢ LỜI:
         const selectedModel =
           model && model.toLowerCase().startsWith('gpt') ? model : 'gpt-4o-mini';
 
-        let userPrompt = message || 'Phân tích món đồ và đưa ra 5 thông tin cốt lõi về tái chế.';
-        if (scanItemAttachment) {
-          userPrompt += `\n\n[Thông tin vật phẩm vừa quét đính kèm: Tên: "${scanItemAttachment.itemName}", Loại: "${scanItemAttachment.categoryNameVi}", Chất liệu: "${scanItemAttachment.materialType}"]`;
-        }
-
-        const userMessageContent: any = activeImage && cleanBase64
-          ? [
-              { type: 'text', text: userPrompt },
-              {
-                type: 'image_url',
-                image_url: {
-                  url: activeImage.startsWith('data:')
-                    ? activeImage
-                    : `data:${mimeType};base64,${cleanBase64}`,
+        const userMessageContent: any =
+          activeImage && cleanBase64
+            ? [
+                {
+                  type: 'image_url',
+                  image_url: { url: imageDataUrl || `data:${mimeType};base64,${cleanBase64}` },
                 },
-              },
-            ]
-          : userPrompt;
+                { type: 'text', text: userPrompt },
+              ]
+            : userPrompt;
 
         const openaiRes = await fetch('https://api.openai.com/v1/chat/completions', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            Authorization: `Bearer ${openAiKey.trim()}`,
+            Authorization: `Bearer ${openAiKey}`,
           },
           body: JSON.stringify({
             model: selectedModel,
@@ -196,64 +317,36 @@ NGUYÊN TẮC TRẢ LỜI:
     }
 
     // 3. SECOND CHANCE FOR GEMINI (If not tried in step 1 and geminiKey exists)
-    if (geminiKey && !isGeminiExplicit) {
-      try {
-        const geminiModel = 'gemini-1.5-flash';
-        const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${geminiKey.trim()}`;
+    if (geminiKey && !isGeminiPreferred) {
+      const geminiResult = await callGeminiChat({
+        geminiKey,
+        requestedModel: model,
+        systemPrompt,
+        userPrompt: `Câu hỏi/Yêu cầu của người dùng: ${userPrompt}`,
+        cleanBase64,
+        mimeType,
+      });
 
-        const parts: any[] = [
-          { text: systemPrompt },
-          { text: `Câu hỏi người dùng: ${message}${scanItemAttachment ? ` (Vật quét: ${scanItemAttachment.itemName})` : ''}` },
-        ];
-
-        if (activeImage && cleanBase64) {
-          parts.push({
-            inline_data: {
-              mime_type: mimeType,
-              data: cleanBase64,
-            },
-          });
-        }
-
-        const geminiRes = await fetch(geminiUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ role: 'user', parts }],
-            generationConfig: {
-              temperature: 0.4,
-              maxOutputTokens: 1400,
-            },
-          }),
+      if (geminiResult.replyText) {
+        return NextResponse.json({
+          reply: geminiResult.replyText,
+          aiProvider: 'gemini',
+          model: geminiResult.modelUsed,
+          suggestions: [
+            'Món này tái chế thành những sản phẩm gì?',
+            'Pin cũ vứt ở đâu an toàn?',
+            'Cách làm phân compost tại nhà?',
+          ],
         });
-
-        if (geminiRes.ok) {
-          const geminiData = await geminiRes.json();
-          const replyText =
-            geminiData.candidates?.[0]?.content?.parts?.[0]?.text || '';
-
-          if (replyText) {
-            return NextResponse.json({
-              reply: replyText,
-              aiProvider: 'gemini',
-              model: geminiModel,
-              suggestions: [
-                'Món này tái chế thành những sản phẩm gì?',
-                'Pin cũ vứt ở đâu an toàn?',
-                'Cách làm phân compost tại nhà?',
-              ],
-            });
-          }
-        }
-      } catch (err) {
-        console.warn('Secondary Gemini call issue:', err);
       }
+      geminiError = geminiResult.error || null;
     }
 
-    // 4. FALLBACK: Intelligent Dataset-Grounded Knowledge Engine (12,259 samples)
+    // 4. FALLBACK: Intelligent Dataset-Grounded Knowledge Engine (with diagnostic error info)
     return NextResponse.json({
       fallback: true,
       aiProvider: 'ecobot',
+      geminiError,
       message: 'Using Dataset-Grounded EcoBot Knowledge Base (12,259 samples)',
     });
   } catch (error: any) {
