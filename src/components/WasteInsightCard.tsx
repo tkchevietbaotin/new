@@ -105,13 +105,36 @@ export default function WasteInsightCard({ data }: { data: WasteInsightData }) {
       ? !data.canRecycle.toLowerCase().includes('không')
       : true;
 
+  const renderCleanText = (text: string) =>
+    text.split('\n').map((line, idx) => {
+      const cleaned = line.replace(/^#{1,4}\s+/, '').trim();
+      if (!cleaned) return null;
+      const parts = cleaned.split(/(\*\*[^*]+?\*\*|\*[^*\n]+?\*|`[^`\n]+?`)/g);
+      return (
+        <p key={idx} className="leading-relaxed">
+          {parts.map((p, i) => {
+            if (p.startsWith('**') && p.endsWith('**') && p.length > 4) {
+              return <strong key={i} className="font-bold text-slate-900">{p.slice(2, -2)}</strong>;
+            }
+            if (p.startsWith('*') && p.endsWith('*') && p.length > 2) {
+              return <em key={i} className="italic">{p.slice(1, -1)}</em>;
+            }
+            if (p.startsWith('`') && p.endsWith('`') && p.length > 2) {
+              return <code key={i} className="px-1 py-0.5 rounded bg-slate-100 font-mono text-[11px]">{p.slice(1, -1)}</code>;
+            }
+            return <React.Fragment key={i}>{p}</React.Fragment>;
+          })}
+        </p>
+      );
+    });
+
   return (
     <div className="w-full space-y-3.5 my-2">
       {/* Optional Intro Message */}
       {data.rawIntro && (
-        <p className="text-slate-700 leading-relaxed text-xs sm:text-sm font-medium">
-          {data.rawIntro}
-        </p>
+        <div className="text-slate-700 leading-relaxed text-[13px] sm:text-sm space-y-1">
+          {renderCleanText(data.rawIntro)}
+        </div>
       )}
 
       {/* Main Container Card */}
@@ -309,9 +332,9 @@ export default function WasteInsightCard({ data }: { data: WasteInsightData }) {
 
       {/* Optional Outro Message */}
       {data.rawOutro && (
-        <p className="text-slate-600 text-xs leading-relaxed italic pl-1">
-          {data.rawOutro}
-        </p>
+        <div className="text-slate-600 text-xs leading-relaxed pl-1 space-y-1">
+          {renderCleanText(data.rawOutro)}
+        </div>
       )}
     </div>
   );
