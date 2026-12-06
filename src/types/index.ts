@@ -233,6 +233,10 @@ export interface EcoAlert {
   imageUrl?: string;
   upvotes: number;
   volunteersJoined: number;
+  sourceName?: string;
+  sourceUrl?: string;
+  evidenceSummary?: string;
+  verified?: boolean;
 }
 
 // Marketplace & Event types for Community

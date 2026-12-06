@@ -430,7 +430,29 @@ export function EcoStoreProvider({ children }: { children: React.ReactNode }) {
       }
 
       const savedAlerts = localStorage.getItem(STORAGE_KEYS.ALERTS);
-      if (savedAlerts) setAlerts(JSON.parse(savedAlerts));
+      if (savedAlerts) {
+        try {
+          const parsedAlerts = JSON.parse(savedAlerts);
+          if (Array.isArray(parsedAlerts)) {
+            const enriched = parsedAlerts.map((alt: EcoAlert) => {
+              const matchInit = INITIAL_ALERTS.find((init) => init.id === alt.id);
+              if (matchInit && !alt.sourceUrl) {
+                return {
+                  ...alt,
+                  sourceName: matchInit.sourceName,
+                  sourceUrl: matchInit.sourceUrl,
+                  evidenceSummary: matchInit.evidenceSummary,
+                  verified: matchInit.verified,
+                };
+              }
+              return alt;
+            });
+            setAlerts(enriched);
+          }
+        } catch {
+          setAlerts(INITIAL_ALERTS);
+        }
+      }
 
       const savedMarketplace = localStorage.getItem(STORAGE_KEYS.MARKETPLACE);
       if (savedMarketplace) setMarketplaceItems(JSON.parse(savedMarketplace));
