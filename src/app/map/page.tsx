@@ -212,7 +212,7 @@ export default function EcoMapPage() {
   };
 
   return (
-    <div className="max-w-7xl mx-auto space-y-6">
+    <div className="max-w-7xl mx-auto space-y-5 pb-16 sm:pb-4">
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -307,7 +307,7 @@ export default function EcoMapPage() {
       </div>
 
       {/* Filter Tabs by 4 Official Categories */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
         {filterCategories.map((cat) => {
           const Icon = cat.icon;
           const isSelected = selectedCategory === cat.id;
@@ -315,9 +315,9 @@ export default function EcoMapPage() {
             <button
               key={cat.id}
               onClick={() => setSelectedCategory(cat.id)}
-              className={`p-3 rounded-2xl border text-left transition-all flex flex-col justify-between gap-2 shadow-2xs ${
+              className={`p-2.5 sm:p-3 rounded-2xl border text-left transition-all flex flex-col justify-between gap-1.5 shadow-2xs cursor-pointer ${
                 isSelected
-                  ? 'bg-slate-900 text-white border-slate-900 shadow-md ring-2 ring-emerald-500/50 scale-[1.02]'
+                  ? 'bg-slate-900 text-white border-slate-900 shadow-md ring-2 ring-emerald-500/50'
                   : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200 hover:border-slate-300'
               }`}
             >
@@ -361,7 +361,7 @@ export default function EcoMapPage() {
           </div>
 
           {/* District Chips */}
-          <div className="flex items-center gap-1.5 overflow-x-auto w-full sm:w-auto no-scrollbar">
+          <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto">
             <span className="text-[11px] font-bold text-slate-400 uppercase whitespace-nowrap pl-1">
               Quận:
             </span>
@@ -369,7 +369,7 @@ export default function EcoMapPage() {
               <button
                 key={d}
                 onClick={() => setSelectedDistrict(d)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
+                className={`px-2.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
                   selectedDistrict === d
                     ? 'bg-emerald-600 text-white shadow-2xs'
                     : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
@@ -383,52 +383,56 @@ export default function EcoMapPage() {
       </div>
 
       {/* Main Grid: Google Maps Viewport + Location List */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left Column: Real Google Maps Viewport (100% Google Maps) */}
-        <div className="lg:col-span-7 bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden flex flex-col h-[520px] sm:h-[650px] relative">
-          {/* Map Top Status Pill */}
-          <div className="absolute top-4 left-4 z-10 flex flex-wrap items-center gap-2 bg-white/95 backdrop-blur-md px-3.5 py-2 rounded-2xl shadow-md border border-slate-200 text-xs font-bold text-slate-800">
-            <span className="relative flex h-2.5 w-2.5">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-600"></span>
-            </span>
-            <span className="font-extrabold text-slate-900">
-              Đang xem: <span className="text-emerald-700">{activeLocation.name}</span>
-            </span>
-            <span className="text-[10px] text-slate-500">
-              ({activeLocation.coordinates.lat.toFixed(4)}, {activeLocation.coordinates.lng.toFixed(4)})
-            </span>
-          </div>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Left Column: Real Google Maps Viewport (100% Unobstructed Google Maps) */}
+        <div className="lg:col-span-7 bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+          {/* Clean Dedicated Map Top Bar (No overlap on map!) */}
+          <div className="px-4 py-3 bg-slate-50/90 border-b border-slate-200 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="relative flex h-2.5 w-2.5 shrink-0">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-600"></span>
+              </span>
+              <div className="min-w-0">
+                <p className="text-xs font-extrabold text-slate-900 truncate">
+                  Đang xem: <span className="text-emerald-700">{activeLocation.name}</span>
+                </p>
+                <p className="text-[10px] text-slate-500 font-mono">
+                  {activeLocation.coordinates.lat.toFixed(4)}, {activeLocation.coordinates.lng.toFixed(4)}
+                </p>
+              </div>
+            </div>
 
-          {/* Map Controls */}
-          <div className="absolute top-4 right-4 z-10 flex items-center gap-1.5 bg-white/95 backdrop-blur-md p-1.5 rounded-2xl shadow-md border border-slate-200">
-            <button
-              onClick={() => setMapZoom((z) => Math.min(z + 1, 19))}
-              className="p-1.5 rounded-xl hover:bg-slate-100 text-slate-700 transition-colors"
-              title="Phóng to"
-            >
-              <ZoomIn className="w-4 h-4" />
-            </button>
-            <button
-              onClick={() => setMapZoom((z) => Math.max(z - 1, 11))}
-              className="p-1.5 rounded-xl hover:bg-slate-100 text-slate-700 transition-colors"
-              title="Thu nhỏ"
-            >
-              <ZoomOut className="w-4 h-4" />
-            </button>
-            <a
-              href={getGoogleMapsSearchUrl(activeLocation)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="p-1.5 rounded-xl hover:bg-slate-100 text-slate-700 transition-colors"
-              title="Mở toàn màn hình Google Maps"
-            >
-              <Maximize2 className="w-4 h-4" />
-            </a>
+            {/* Map Controls */}
+            <div className="flex items-center gap-1 bg-white p-1 rounded-xl border border-slate-200 shadow-2xs shrink-0">
+              <button
+                onClick={() => setMapZoom((z) => Math.min(z + 1, 19))}
+                className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-700 transition-colors cursor-pointer"
+                title="Phóng to"
+              >
+                <ZoomIn className="w-4 h-4" />
+              </button>
+              <button
+                onClick={() => setMapZoom((z) => Math.max(z - 1, 11))}
+                className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-700 transition-colors cursor-pointer"
+                title="Thu nhỏ"
+              >
+                <ZoomOut className="w-4 h-4" />
+              </button>
+              <a
+                href={getGoogleMapsSearchUrl(activeLocation)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-700 transition-colors"
+                title="Mở toàn màn hình Google Maps"
+              >
+                <Maximize2 className="w-4 h-4" />
+              </a>
+            </div>
           </div>
 
           {/* REAL 100% GOOGLE MAPS EMBED */}
-          <div className="w-full flex-1 relative bg-slate-100">
+          <div className="w-full h-[280px] sm:h-[360px] lg:h-[400px] relative bg-slate-100">
             <iframe
               key={`${activeLocation.id}-${mapZoom}`}
               title={`Google Maps ${activeLocation.name}`}
@@ -439,8 +443,8 @@ export default function EcoMapPage() {
             />
           </div>
 
-          {/* Active Location Floating Bottom Card */}
-          <div className="p-4 bg-white/98 backdrop-blur-md border-t border-slate-200 space-y-2.5">
+          {/* Active Location Detail Card */}
+          <div className="p-4 sm:p-5 bg-white border-t border-slate-200 space-y-3">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <div className="flex items-center gap-2">
@@ -491,12 +495,12 @@ export default function EcoMapPage() {
                 </a>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 w-full sm:w-auto">
                 <a
                   href={getGoogleMapsDirUrl(activeLocation)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 transition-all shadow-xs"
+                  className="w-full sm:w-auto justify-center px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 transition-all shadow-xs"
                 >
                   <Navigation className="w-3.5 h-3.5" />
                   <span>Chỉ đường Google Maps</span>
@@ -507,7 +511,7 @@ export default function EcoMapPage() {
         </div>
 
         {/* Right Column: Scrollable List of Locations (12 Verified Da Nang Points) */}
-        <div className="lg:col-span-5 space-y-3 h-[520px] sm:h-[650px] overflow-y-auto pr-1">
+        <div className="lg:col-span-5 space-y-3 lg:h-[660px] lg:overflow-y-auto lg:pr-1">
           <div className="flex items-center justify-between pb-1 px-1">
             <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
               Danh sách {filteredLocations.length} địa điểm thu gom:
