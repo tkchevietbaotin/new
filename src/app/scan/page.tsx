@@ -13,10 +13,6 @@ import {
   Layers,
   ChevronRight,
   TrendingDown,
-  Key,
-  CheckCircle2,
-  ExternalLink,
-  SlidersHorizontal,
 } from 'lucide-react';
 
 export default function ScanPage() {
@@ -24,27 +20,13 @@ export default function ScanPage() {
     scans,
     addScanResult,
     geminiApiKey,
-    setGeminiApiKey,
     openaiApiKey,
     chatModel,
-    setChatModel,
   } = useEcoStore();
   const [currentResult, setCurrentResult] = useState<ScanResult | null>(null);
   const [isScanning, setIsScanning] = useState(false);
   const [shareModalOpen, setShareModalOpen] = useState(false);
   const [itemToShare, setItemToShare] = useState<ScanResult | null>(null);
-  const [showGeminiConfig, setShowGeminiConfig] = useState(false);
-  const [tempKey, setTempKey] = useState('');
-
-  useEffect(() => {
-    setTempKey(geminiApiKey);
-  }, [geminiApiKey]);
-
-  const handleSaveGeminiConfig = (e: React.FormEvent) => {
-    e.preventDefault();
-    setGeminiApiKey(tempKey.trim());
-    setShowGeminiConfig(false);
-  };
 
   // Auto-scan if user clicked a sample from /dataset page
   useEffect(() => {
@@ -90,19 +72,9 @@ export default function ScanPage() {
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold">
           <Sparkles className="w-3.5 h-3.5" />
           <span>AI Vision Studio 2026</span>
-          {geminiApiKey ? (
-            <span className="text-[10px] bg-emerald-600 text-white px-2 py-0.5 rounded-full font-bold">
-              Google Gemini Vision ({chatModel || 'gemini-2.5-flash'})
-            </span>
-          ) : openaiApiKey ? (
-            <span className="text-[10px] bg-teal-600 text-white px-2 py-0.5 rounded-full font-bold">
-              ChatGPT Vision
-            </span>
-          ) : (
-            <span className="text-[10px] bg-amber-600 text-white px-2 py-0.5 rounded-full font-bold">
-              Chưa nhập Gemini Key
-            </span>
-          )}
+          <span className="text-[10px] bg-emerald-600 text-white px-2 py-0.5 rounded-full font-bold">
+            Google Gemini Vision ({chatModel || 'gemini-3.5-flash-lite'})
+          </span>
         </div>
         <h1 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">
           Quét & Phân Loại Rác Bằng Gemini AI
@@ -110,106 +82,6 @@ export default function ScanPage() {
         <p className="text-sm text-slate-500 max-w-lg mx-auto">
           Nhận diện trực tiếp vật thể bằng trí tuệ nhân tạo Google Gemini Vision — chính xác từng loại rác, chất liệu và hướng dẫn tái chế.
         </p>
-
-        {/* Direct Gemini Vision Configuration Bar */}
-        <div className="pt-2 max-w-xl mx-auto">
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            <button
-              type="button"
-              onClick={() => setShowGeminiConfig(!showGeminiConfig)}
-              className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full border text-xs font-bold transition-all shadow-xs cursor-pointer ${
-                geminiApiKey
-                  ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-200'
-                  : 'bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-300 animate-pulse'
-              }`}
-            >
-              {geminiApiKey ? (
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-              ) : (
-                <Key className="w-3.5 h-3.5 text-amber-600" />
-              )}
-              <span>
-                {geminiApiKey
-                  ? `Gemini Vision Đang Bật (${chatModel || 'gemini-2.5-flash'}) • Đổi cấu hình`
-                  : 'Nhập Gemini API Key để quét nhận dạng trực tiếp'}
-              </span>
-              <SlidersHorizontal className="w-3 h-3 ml-0.5" />
-            </button>
-          </div>
-
-          {(showGeminiConfig || !geminiApiKey) && (
-            <form
-              onSubmit={handleSaveGeminiConfig}
-              className="mt-3 p-4 rounded-2xl bg-white border border-emerald-200 shadow-md text-left space-y-3 animate-in fade-in slide-in-from-top-1"
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-extrabold text-slate-800 flex items-center gap-1.5">
-                  <Sparkles className="w-4 h-4 text-emerald-600" />
-                  <span>Cấu hình Quét Hình Ảnh Trực Tiếp Bằng Google Gemini</span>
-                </span>
-                <a
-                  href="https://aistudio.google.com/app/apikey"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-[11px] font-bold text-teal-600 hover:underline inline-flex items-center gap-1"
-                >
-                  <span>Lấy key miễn phí</span>
-                  <ExternalLink className="w-3 h-3" />
-                </a>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                <div className="sm:col-span-2">
-                  <input
-                    type="password"
-                    value={tempKey}
-                    onChange={(e) => setTempKey(e.target.value)}
-                    placeholder="Dán Google Gemini API Key (AIzaSy...)"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-slate-50"
-                  />
-                </div>
-                <div>
-                  <select
-                    value={chatModel.startsWith('gemini') ? chatModel : 'gemini-3.5-flash-lite'}
-                    onChange={(e) => setChatModel(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-slate-50"
-                  >
-                    <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash Lite (Khuyên dùng - Nhanh & Ổn định)</option>
-                    <option value="gemini-flash-lite-latest">Gemini Flash Lite Latest</option>
-                    <option value="gemini-3.5-flash">Gemini 3.5 Flash</option>
-                    <option value="gemini-flash-latest">Gemini Flash Latest</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between gap-2 flex-wrap">
-                <span className="text-[11px] text-slate-500">
-                  Key chỉ lưu trên trình duyệt của bạn, dùng trực tiếp cho cả Quét AI & EcoBot.
-                </span>
-                <div className="flex items-center gap-2 shrink-0">
-                  {geminiApiKey && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setTempKey('');
-                        setGeminiApiKey('');
-                      }}
-                      className="px-3 py-1.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold transition-colors cursor-pointer"
-                    >
-                      Xóa Key
-                    </button>
-                  )}
-                  <button
-                    type="submit"
-                    className="px-4 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors cursor-pointer"
-                  >
-                    Lưu & Kích hoạt Gemini
-                  </button>
-                </div>
-              </div>
-            </form>
-          )}
-        </div>
       </div>
 
       {/* Main Scanner or Result Card */}

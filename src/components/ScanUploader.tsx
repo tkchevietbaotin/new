@@ -318,17 +318,9 @@ export default function ScanUploader({
     setScanError(null);
     setSelectedPreview(base64Img);
 
-    if (geminiApiKey) {
-      setStatusMessage(`Đang gửi hình ảnh tới Google Gemini Vision (${chatModel || 'gemini-2.5-flash'})...`);
-    } else {
-      setStatusMessage('Đang trích xuất đặc trưng quang phổ & hình thái vật thể...');
-    }
+    setStatusMessage(`Đang gửi hình ảnh tới Google Gemini Vision (${chatModel || 'gemini-3.5-flash-lite'})...`);
     const t1 = setTimeout(() => {
-      setStatusMessage(
-        geminiApiKey
-          ? 'Gemini Vision đang nhận diện chi tiết các vật thể & phân tích chất liệu...'
-          : 'Đang đối chiếu với 12.259 mẫu trong Kho Dataset...'
-      );
+      setStatusMessage('Gemini Vision đang nhận diện chi tiết các vật thể & phân tích chất liệu...');
     }, 550);
     const t2 = setTimeout(() => {
       setStatusMessage('Đang tổng hợp 5 chỉ số phân loại & hướng dẫn tái chế...');
@@ -444,19 +436,13 @@ export default function ScanUploader({
             </span>
             <span className="font-extrabold text-slate-900 flex items-center gap-1.5">
               <span>Hệ thống AI Tự Động:</span>
-              {geminiApiKey ? (
-                <span className="text-emerald-800 font-black">
-                  Google Gemini Vision Trực Tiếp ({chatModel || 'gemini-2.5-flash'})
-                </span>
-              ) : (
-                <span className="text-amber-700 font-bold">
-                  Chế độ mô phỏng Dataset (Hãy nhập Gemini API Key bên trên để nhận diện chính xác)
-                </span>
-              )}
+              <span className="text-emerald-800 font-black">
+                Google Gemini Vision Trực Tiếp ({chatModel || 'gemini-3.5-flash-lite'})
+              </span>
             </span>
           </div>
           <span className="text-[11px] text-emerald-800 font-bold bg-emerald-100/90 px-2.5 py-1 rounded-md border border-emerald-300/60 inline-flex items-center gap-1">
-            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> {geminiApiKey ? 'Nhận diện đa vật thể trực tiếp' : 'Chuẩn hóa 10 Nhóm Rác Thải'}
+            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> Nhận diện đa vật thể trực tiếp
           </span>
         </div>
 

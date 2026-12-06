@@ -136,27 +136,8 @@ export default function Navbar() {
               })}
             </nav>
 
-            {/* Right Side: Points, API Key & User Profile */}
+            {/* Right Side: Points & User Profile */}
             <div className="flex items-center gap-2 sm:gap-3">
-              {/* API Key Modal Button */}
-              <button
-                onClick={() => {
-                  setKeyInput(geminiApiKey);
-                  setShowKeyModal(true);
-                }}
-                title="Cấu hình Google Gemini API Key"
-                className={`p-2 rounded-xl border text-xs font-medium flex items-center gap-1.5 transition-all ${
-                  geminiApiKey
-                    ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                    : 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50'
-                }`}
-              >
-                <Key className="w-3.5 h-3.5 text-emerald-600" />
-                <span className="hidden 2xl:inline">
-                  {geminiApiKey ? 'Gemini: Bật' : 'API Key'}
-                </span>
-              </button>
-
               {user ? (
                 <>
                   {/* Green Points Pill */}
@@ -303,63 +284,6 @@ export default function Navbar() {
           </div>
         )}
       </header>
-
-      {/* Gemini API Key Modal */}
-      {showKeyModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="w-full max-w-md bg-white rounded-3xl p-6 shadow-2xl border border-emerald-100">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-2 text-emerald-700 font-bold text-lg">
-                <Key className="w-5 h-5" />
-                <span>Cấu hình Gemini Vision & Chat API</span>
-              </div>
-              <button
-                onClick={() => setShowKeyModal(false)}
-                className="p-1 rounded-full text-slate-400 hover:text-slate-600"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="py-4 space-y-3">
-              <p className="text-xs text-slate-600 leading-relaxed">
-                Ứng dụng có sẵn <strong>Bộ mô phỏng Smart AI Simulator</strong> với dữ liệu hơn 15 loại rác thải thực tế. Nếu bạn muốn kết nối trực tiếp với mô hình <strong>Gemini 1.5 Flash Vision</strong> từ Google, hãy dán API key của bạn vào đây:
-              </p>
-              <input
-                type="password"
-                placeholder="AIzaSy..."
-                value={keyInput}
-                onChange={(e) => setKeyInput(e.target.value)}
-                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent font-mono"
-              />
-              <p className="text-[11px] text-slate-400">
-                Khóa API được lưu cục bộ trên trình duyệt của bạn (LocalStorage) và không chia sẻ ra ngoài.
-              </p>
-            </div>
-
-            <div className="flex items-center justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setKeyInput('');
-                  setGeminiApiKey('');
-                  setShowKeyModal(false);
-                }}
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:bg-slate-100 transition-colors"
-              >
-                Xóa key / Dùng Simulator
-              </button>
-              <button
-                type="button"
-                onClick={handleSaveKey}
-                className="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm transition-all"
-              >
-                Lưu cài đặt
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </>
   );
 }

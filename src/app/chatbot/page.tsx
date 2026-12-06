@@ -163,19 +163,13 @@ export default function ChatbotPage() {
 
   // Determine current active AI display label
   const getActiveAiLabel = () => {
-    if (aiProvider === 'gemini' && geminiApiKey) {
-      return `Gemini Vision (${chatModel})`;
-    }
     if (aiProvider === 'chatgpt' && openaiApiKey) {
       return `ChatGPT (${chatModel})`;
     }
-    if (geminiApiKey) {
-      return `Gemini Vision (${chatModel})`;
-    }
-    if (openaiApiKey) {
+    if (openaiApiKey && !geminiApiKey) {
       return `ChatGPT (${chatModel})`;
     }
-    return 'EcoBot AI Free';
+    return `Gemini Vision (${chatModel || 'gemini-3.5-flash-lite'})`;
   };
 
   return (
@@ -200,18 +194,6 @@ export default function ChatbotPage() {
         </div>
 
         <div className="flex items-center gap-2 self-start sm:self-auto">
-          {/* Key Settings Button */}
-          <button
-            onClick={handleOpenSettings}
-            className="px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:border-teal-400 hover:bg-teal-50 text-xs font-bold text-slate-700 flex items-center gap-1.5 transition-all shadow-xs"
-            title="Cấu hình Google Gemini Vision & OpenAI Key"
-          >
-            <Key className="w-3.5 h-3.5 text-teal-600" />
-            <span>
-              {geminiApiKey || openaiApiKey ? 'Cài đặt Gemini / ChatGPT' : 'Cấu hình Gemini Vision'}
-            </span>
-          </button>
-
           {/* Reset Chat */}
           <button
             onClick={clearChat}
